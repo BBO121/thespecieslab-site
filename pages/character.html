@@ -379,6 +379,83 @@
       justify-content: space-between;
       align-items: center;
     }
+
+    /* ── 내 태그 (소유주 본인에게만) — 개체명 바로 아래, 헤더 구분선 위 ──
+       라벨 모양은 my-characters.html 태그 칩과 같다(왼쪽 뾰족 + 장식 구멍). 여기서는 이름만 표시. */
+    .char-tag-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 5px; margin:4px 0 0; min-height:26px; }
+    .char-tag-label {
+      --tag-line:var(--border); --tag-fill:#fff;
+      position:relative; isolation:isolate; display:inline-flex; align-items:center; max-width:100%;
+      padding:3px 10px 3px 21px; border-radius:0 4px 4px 0;
+      background:var(--tag-line); font-size:12px; font-weight:600; line-height:1.5; color:var(--text-sub);
+      text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      clip-path:polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%);
+    }
+    .char-tag-label::before {
+      content:''; position:absolute; inset:1px; z-index:-1;
+      background:var(--tag-fill); border-radius:0 3px 3px 0;
+      clip-path:polygon(10.2px 0, 100% 0, 100% 100%, 10.2px 100%, 0 50%);
+    }
+    .char-tag-label::after {
+      content:''; position:absolute; left:10px; top:50%; width:5px; height:5px; margin-top:-2.5px;
+      border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1px var(--tag-line);
+    }
+    .char-tag-label:hover { --tag-line:var(--sky-dark); color:var(--sky-deep); }
+    .char-tag-label.is-static,
+    .char-tag-label.is-static:hover { --tag-line:var(--border); color:var(--text-sub); cursor:default; }   /* 방문자용: 이름만, 링크 없음 */
+    .char-tag-add {
+      position:relative; padding:3px 10px; border:1px solid var(--border); border-radius:999px;
+      background:transparent; font-size:12px; font-weight:600; line-height:1.5; color:var(--text-mute);
+      cursor:pointer; font-family:inherit; white-space:nowrap;
+    }
+    .char-tag-add::after { content:''; position:absolute; inset:-3px -2px; }   /* 누르는 영역 확장(옆 라벨과 겹치지 않음) */
+    .char-tag-add:hover { background:var(--sky-pale); border-color:var(--sky-dark); color:var(--sky-deep); }
+    @media (max-width:767px) {
+      .char-tag-row { gap:8px 6px; }
+      .char-tag-add { padding:3px 12px; }
+      .char-tag-add::after { inset:-7px -3px; }   /* 터치 영역 ≈ 40px */
+    }
+
+    /* 태그 선택 모달 — 내 캐릭터의 태그 설정 목록과 같은 모양, 여기서는 저장 버튼으로 한 번에 반영.
+       .modal-box 는 my-characters.html 안에만 정의된 클래스라 여기서 쓰면 흰 패널이 생기지 않는다 →
+       이 페이지 전용 오버레이·패널 클래스를 쓴다(다른 모달처럼 공통 CSS 에 기대지 않음). */
+    .char-tag-modal {
+      position:fixed; inset:0; z-index:1000; display:none;
+      align-items:center; justify-content:center; padding:20px;
+      background:rgba(0,0,0,0.45);
+    }
+    .char-tag-modal-panel {
+      display:flex; flex-direction:column; gap:12px;
+      width:min(100%, 340px); max-height:80vh; max-height:min(80dvh, 600px);
+      padding:20px; border-radius:16px; overflow:hidden;
+      background:var(--white, #fff); color:var(--text);
+      box-shadow:0 8px 32px rgba(0,0,0,0.18);
+    }
+    .char-tag-modal-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; }
+    .char-tag-modal-title { margin:0; font-size:16px; font-weight:700; color:var(--text); }
+    .char-tag-modal-close {
+      width:36px; height:36px; margin:-8px -8px -8px 0; border:none; background:none;
+      font-size:20px; line-height:1; cursor:pointer; color:var(--text-mute); font-family:inherit;
+    }
+    .char-tag-modal-error { flex-shrink:0; margin:0; min-height:18px; font-size:13px; color:#ef4444; }
+    /* 목록만 스크롤 — 패널 높이 안에서 남는 만큼 차지하고 넘치면 스크롤, 제목·버튼은 항상 보인다 */
+    .char-tag-select-list { display:flex; flex-direction:column; gap:8px; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    @media (max-width:767px) {
+      .char-tag-modal { padding:16px; }
+      .char-tag-modal-panel { width:100%; max-width:420px; padding:18px 16px; }
+    }
+    .char-tag-select-item {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:10px 14px; border:1.5px solid var(--border); border-radius:10px; background:#fff;
+      font-size:14px; font-weight:600; color:var(--text); cursor:pointer; font-family:inherit; text-align:left; width:100%;
+    }
+    .char-tag-select-item:hover { background:var(--sky-pale); border-color:var(--sky-light); }
+    .char-tag-select-item.active { background:var(--sky-pale); border-color:var(--sky-dark); color:var(--sky-deep); }
+    .char-tag-select-item .char-tag-check { font-size:13px; visibility:hidden; }
+    .char-tag-select-item.active .char-tag-check { visibility:visible; }
+    .char-tag-select-empty { font-size:13px; color:var(--text-mute); margin:0; line-height:1.6; }
+    .char-tag-select-empty a { color:var(--sky-deep); font-weight:600; }
+    .char-tag-select-actions { display:flex; justify-content:flex-end; gap:8px; flex-shrink:0; }
   </style>
 </head>
 <body>
@@ -533,7 +610,7 @@
   </div>
 
   <footer class="footer">
-    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.7</span></p>
+    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.8</span></p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
@@ -610,6 +687,172 @@
         btn.classList.toggle('active', btn.dataset.mode === mode);
       });
     }
+
+    // ── 내 태그 (소유주 본인 전용) ─────────────────────
+    // 내 캐릭터의 태그(character_tags)·연결(character_tag_items)과 같은 테이블·RLS 를 쓴다.
+    // RLS 상 본인 태그와 그 연결만 보이고, 화면은 소유주에게만 이 함수를 호출한다(비소유자는 요청 없음).
+    let _charTags = null;   // { charId, tags:[{id,name}], linked:Set(tag_id), draft:Set|null, saving }
+
+    function orderCharTags(tags) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(`tag_order_${_currentUser.id}`) || 'null');
+        if (!Array.isArray(saved)) return tags;
+        const idx = Object.fromEntries(saved.map((id, i) => [id, i]));
+        return [...tags].sort((a, b) => (idx[a.id] ?? 999) - (idx[b.id] ?? 999));
+      } catch { return tags; }
+    }
+
+    async function fetchCharTagState(charIdNum) {
+      const [tagsRes, linksRes] = await Promise.all([
+        sb.from('character_tags').select('id, name').eq('user_id', _currentUser.id).order('created_at').order('id'),
+        sb.from('character_tag_items').select('tag_id').eq('character_id', charIdNum),
+      ]);
+      if (tagsRes.error || linksRes.error) return { error: tagsRes.error || linksRes.error };
+      const tagIds = new Set((tagsRes.data || []).map(t => t.id));
+      return {
+        tags:   orderCharTags(tagsRes.data || []),
+        linked: new Set((linksRes.data || []).map(l => l.tag_id).filter(id => tagIds.has(id))),
+      };
+    }
+
+    async function loadCharTags(charIdNum) {
+      const row = document.getElementById('charTagRow');
+      if (!row || !_currentUser) return;
+      let st;
+      try { st = await fetchCharTagState(charIdNum); } catch (e) { st = { error: e }; }
+      if (st.error) {   // 태그 SQL 미적용·네트워크 오류 — 태그 줄만 숨김
+        console.warn('[character.html] 태그 조회 실패 — 숨김:', st.error);
+        row.remove();
+        return;
+      }
+      _charTags = { charId: charIdNum, tags: st.tags, linked: st.linked, draft: null, saving: false };
+      renderCharTagRow();
+    }
+
+    // 다른 방문자(비소유자·비로그인) — 소유주가 "개체 상세에 표시"를 켠 태그 이름만(RPC 가 OFF·남의 태그 제외).
+    // 이름만 받으므로 링크 없이 글자 칩으로만 그린다. 없거나 오류면 태그 줄 자체를 숨긴 채 둔다.
+    async function loadPublicCharTags(charIdNum) {
+      const row = document.getElementById('charTagRow');
+      if (!row) return;
+      let names = null;
+      try {
+        const { data, error } = await sb.rpc('get_character_public_tags', { p_character_id: charIdNum });
+        if (!error && Array.isArray(data)) names = data.filter(n => typeof n === 'string' && n);
+      } catch (e) { /* SQL 미적용 등 — 숨김 유지 */ }
+      if (!names || !names.length) { row.remove(); return; }
+      row.innerHTML = names.map(n => `<span class="char-tag-label is-static">${escapeHtml(n)}</span>`).join('');
+      row.style.display = '';
+    }
+
+    function renderCharTagRow() {
+      const row = document.getElementById('charTagRow');
+      if (!row || !_charTags) return;
+      const labels = _charTags.tags.filter(t => _charTags.linked.has(t.id)).map(t =>
+        `<a class="char-tag-label" href="my-characters.html?tag=${t.id}" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</a>`).join('');
+      row.innerHTML = labels + `<button type="button" class="char-tag-add" onclick="openCharTagModal()" aria-haspopup="dialog">+ 태그</button>`;
+    }
+
+    function ensureCharTagModal() {
+      let el = document.getElementById('charTagModal');
+      if (el) return el;
+      el = document.createElement('div');
+      el.id = 'charTagModal';
+      el.className = 'char-tag-modal';
+      el.style.display = 'none';
+      el.innerHTML = `
+        <div class="char-tag-modal-panel" role="dialog" aria-modal="true" aria-labelledby="charTagModalTitle">
+          <div class="char-tag-modal-head">
+            <h3 class="char-tag-modal-title" id="charTagModalTitle">태그 설정</h3>
+            <button type="button" class="char-tag-modal-close" onclick="closeCharTagModal()" aria-label="닫기">✕</button>
+          </div>
+          <div class="char-tag-select-list" id="charTagSelectList"></div>
+          <p class="char-tag-modal-error" id="charTagModalError" role="alert"></p>
+          <div class="char-tag-select-actions">
+            <button type="button" class="btn-ghost" onclick="closeCharTagModal()">취소</button>
+            <button type="button" class="btn-secondary" id="charTagSaveBtn" onclick="saveCharTags()">저장</button>
+          </div>
+        </div>`;
+      el.addEventListener('click', e => { if (e.target === el) closeCharTagModal(); });
+      document.body.appendChild(el);
+      return el;
+    }
+
+    function openCharTagModal() {
+      if (!_charTags) return;
+      const modal = ensureCharTagModal();
+      _charTags.draft = new Set(_charTags.linked);   // 이미 붙은 태그는 선택된 상태로 연다
+      document.getElementById('charTagModalError').textContent = '';
+      renderCharTagSelectList();
+      modal.style.display = 'flex';
+    }
+
+    function closeCharTagModal() {
+      if (_charTags?.saving) return;
+      const modal = document.getElementById('charTagModal');
+      if (modal) modal.style.display = 'none';
+      if (_charTags) _charTags.draft = null;
+    }
+
+    function renderCharTagSelectList() {
+      const list = document.getElementById('charTagSelectList');
+      const save = document.getElementById('charTagSaveBtn');
+      if (!_charTags.tags.length) {
+        list.innerHTML = '<p class="char-tag-select-empty">아직 만든 태그가 없어요.<br><a href="my-characters.html">내 캐릭터</a>의 태그 관리에서 먼저 만들어주세요.</p>';
+        save.disabled = true;
+        return;
+      }
+      save.disabled = false;
+      list.innerHTML = _charTags.tags.map(t => {
+        const on = _charTags.draft.has(t.id);
+        return `<button type="button" class="char-tag-select-item${on ? ' active' : ''}" role="checkbox" aria-checked="${on}"
+          onclick="toggleCharTagDraft(${t.id})"><span>${escapeHtml(t.name)}</span><span class="char-tag-check" aria-hidden="true">✓</span></button>`;
+      }).join('');
+    }
+
+    function toggleCharTagDraft(tagId) {
+      if (!_charTags?.draft || _charTags.saving) return;
+      if (_charTags.draft.has(tagId)) _charTags.draft.delete(tagId); else _charTags.draft.add(tagId);
+      renderCharTagSelectList();
+    }
+
+    // 저장 — 바뀐 것만 반영(추가는 중복 무시 upsert, 해제는 그 태그 연결만 삭제) 후 서버 기준으로 다시 읽어 표시
+    async function saveCharTags() {
+      if (!_charTags?.draft || _charTags.saving) return;
+      const { charId: cid, linked, draft } = _charTags;
+      const add = [...draft].filter(id => !linked.has(id));
+      const del = [...linked].filter(id => !draft.has(id));
+      const errEl = document.getElementById('charTagModalError');
+      const btn   = document.getElementById('charTagSaveBtn');
+      if (!add.length && !del.length) { closeCharTagModal(); return; }
+      _charTags.saving = true;
+      btn.disabled = true; btn.textContent = '저장 중...';
+      errEl.textContent = '';
+      let failed = null;
+      if (add.length) {
+        const { error } = await sb.from('character_tag_items')
+          .upsert(add.map(id => ({ tag_id: id, character_id: cid })), { onConflict: 'tag_id,character_id', ignoreDuplicates: true });
+        if (error) failed = error;
+      }
+      if (!failed && del.length) {
+        const { error } = await sb.from('character_tag_items').delete().eq('character_id', cid).in('tag_id', del);
+        if (error) failed = error;
+      }
+      let st;
+      try { st = await fetchCharTagState(cid); } catch (e) { st = { error: e }; }
+      _charTags.saving = false;
+      btn.disabled = false; btn.textContent = '저장';
+      if (!st.error) { _charTags.tags = st.tags; _charTags.linked = st.linked; renderCharTagRow(); }
+      if (failed || st.error) {
+        console.error('[character.html] 태그 저장 실패:', failed || st.error);
+        errEl.textContent = '저장하지 못했어요. 다시 시도해주세요.';
+        return;
+      }
+      closeCharTagModal();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('charTagModal')?.style.display === 'flex') closeCharTagModal();
+    });
 
     function selectCharStep(order) {
       ++_originalRequest;
@@ -2242,6 +2485,8 @@
 
       const userId  = user?.id || null;
       const isOwner = !!(userId && c.owner_user_id && userId === c.owner_user_id);
+      // 내 태그 — 현재 소유주 본인(오프사이트 제외)에게만. 그 외에는 태그 조회 요청 자체를 보내지 않는다.
+      const showMyTags = isOwner && !c.owner_is_offsite;
 
       // 종족 페이지 링크용 species id 조회 + 종족주 판별
       let speciesHref = 'species-list.html';
@@ -2442,6 +2687,9 @@
               </button>
             </div>
           </div>
+          ${showMyTags
+            ? '<div class="char-tag-row" id="charTagRow" aria-label="내 태그"></div>'
+            : (!c.owner_is_offsite ? '<div class="char-tag-row" id="charTagRow" aria-label="태그" style="display:none;"></div>' : '')}
         </div>
 
         <div class="char-body">
@@ -2699,6 +2947,9 @@
       });
 
       initBookmarkButton('charBookmarkBtn', 'character', Number(charId));
+
+      if (showMyTags) loadCharTags(Number(c.id));
+      else if (!c.owner_is_offsite) loadPublicCharTags(Number(c.id));
 
       // 이전/다음 개체 이동 — 본문 렌더와 무관하게 처리(실패해도 상세 화면에는 영향 없음)
       loadCharNav(c.species_name, charId);

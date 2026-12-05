@@ -65,6 +65,23 @@
     }
     .io-tab.is-active { border-color:var(--sky); background:var(--sky); color:#fff; }
 
+    /* 관계 대상 검색형 드롭다운(콤보박스) — 카드가 overflow:hidden이라 목록은 입력칸 아래 흐름 안에 펼친다 */
+    .rel-combo-row { display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:flex-start; }
+    .rel-combo { flex:1 1 160px; min-width:120px; display:flex; flex-direction:column; }
+    .rel-combo .rel-combo-input { padding:8px 10px; }
+    .rel-combo-list {
+      position:relative; list-style:none; margin:4px 0 0; padding:4px;
+      max-height:240px; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+      border:1.5px solid var(--sky); border-radius:9px; background:var(--white); box-shadow:var(--shadow-sm);
+    }
+    .rel-combo-list[hidden] { display:none; }
+    .rel-combo-list li { padding:9px 10px; border-radius:6px; font-size:14px; line-height:1.35; color:var(--text); word-break:break-all; }
+    .rel-combo-list li[role="option"] { cursor:pointer; }
+    .rel-combo-list li[role="option"].is-active { background:var(--sky-light); }
+    .rel-combo-list li[role="option"][aria-selected="true"] { font-weight:700; color:var(--sky-deep); }
+    .rel-combo-list li.rel-combo-msg { color:var(--text-mute); cursor:default; text-align:center; font-size:13px; }
+    @media (hover:hover) { .rel-combo-list li[role="option"]:hover { background:var(--sky-pale); } }
+
   </style>
 </head>
 <body>
@@ -421,7 +438,7 @@
   </div>
 
   <footer class="footer">
-    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.7</span></p>
+    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.8</span></p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -791,20 +808,36 @@
         div.dataset.speciesName = data.species_name || '';
       }
       div.innerHTML = `
-        <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-          <select class="form-input rel-species-select" style="flex:1; min-width:120px; padding:8px 10px;" onchange="loadRelChars(this, '${itemId}_chars')">
-            <option value="">종족 선택</option>
-            ${allSpecies.map(s => `<option value="${s.id}" data-name="${s.name}" ${data?.species_name === s.name ? 'selected' : ''}>${s.name}</option>`).join('')}
-          </select>
-          <select class="form-input rel-char-select" id="${itemId}_chars" style="flex:1; min-width:120px; padding:8px 10px;" data-saved-id="${data?.char_id || ''}">
-            <option value="">개체 선택</option>
-          </select>
+        <div class="rel-combo-row">
+          <div class="rel-combo" data-kind="species">
+            <input type="text" class="form-input rel-combo-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${itemId}_sp_list"
+              aria-label="종족" placeholder="종족 검색·선택" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+            <ul class="rel-combo-list" id="${itemId}_sp_list" role="listbox" aria-label="종족 목록" hidden></ul>
+          </div>
+          <div class="rel-combo" data-kind="char">
+            <input type="text" class="form-input rel-combo-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${itemId}_ch_list"
+              aria-label="개체" placeholder="종족을 먼저 선택해주세요" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" disabled>
+            <ul class="rel-combo-list" id="${itemId}_ch_list" role="listbox" aria-label="개체 목록" hidden></ul>
+          </div>
         </div>
         <input type="text" class="form-input rel-label" placeholder="관계 유형 (예: 친구, 라이벌)" value="${data?.relation_label || ''}">
         <div class="quill-wrap"><div class="rel-desc-quill-target"></div></div>
         <button type="button" onclick="this.closest('.relation-item').remove()" style="padding:4px 10px; border:1px solid #fca5a5; border-radius:6px; background:#fff; color:#ef4444; font-size:12px; cursor:pointer; font-family:inherit;">관계 삭제</button>`;
       listEl.appendChild(div);
-      if (data?.species_name) loadRelChars(div.querySelector('.rel-species-select'), `${itemId}_chars`);
+
+      const spCombo = div.querySelector('.rel-combo[data-kind="species"]');
+      const chCombo = div.querySelector('.rel-combo[data-kind="char"]');
+      spCombo._items = allSpecies.map(s => ({ value: String(s.id), name: s.name ?? '' }));
+      chCombo._items = [];
+      relComboInit(spCombo);
+      relComboInit(chCombo);
+      // 저장된 관계: 저장 당시 값으로 먼저 채우고(개체 목록 로드 전에도 저장값 유지), 로드 후 최신 이름으로 갱신
+      if (data?.species_name) {
+        const sp = spCombo._items.find(s => s.name === data.species_name);
+        relComboSetValue(spCombo, sp?.value || '', data.species_name);
+        relComboSetValue(chCombo, data.char_id ? String(data.char_id) : '', data.char_name || '');
+        loadRelChars(div);
+      }
 
       // rel-desc Quill 초기화
       const relDescQ = new Quill(div.querySelector('.rel-desc-quill-target'), {
@@ -817,16 +850,185 @@
       if (data?.description) relDescQ.setContents(relDescQ.clipboard.convert(data.description), 'silent');
     }
 
-    async function loadRelChars(speciesSelect, charSelectId) {
-      const charSelect  = document.getElementById(charSelectId)
-                       || speciesSelect.closest('.relation-item')?.querySelector('.rel-char-select');
-      if (!charSelect) return;
-      const speciesName = speciesSelect.options[speciesSelect.selectedIndex]?.dataset?.name;
-      const savedId     = charSelect.dataset.savedId;
+    // ── 관계 대상 검색형 드롭다운(콤보박스) ──
+    // 상태는 .rel-combo 요소에 둔다: dataset.value/name = 현재 선택, _items = 선택 가능한 전체 목록 [{ value, name }]
+    const REL_COMBO_RENDER_MAX = 200;   // 한 번에 그리는 결과 수 — 초과분은 검색으로 좁힌다(개체 수천 개에서도 입력 즉시 반응)
+    let relLastCompositionEnd = 0;
 
-      if (!speciesName) { charSelect.innerHTML = '<option value="">개체 선택</option>'; return; }
+    function relNormalize(s) {
+      return String(s ?? '').normalize('NFC').trim().toLowerCase();
+    }
 
-      charSelect.innerHTML = '<option value="">불러오는 중...</option>';
+    function relComboParts(combo) {
+      return { input: combo.querySelector('.rel-combo-input'), list: combo.querySelector('.rel-combo-list') };
+    }
+
+    function relComboSetValue(combo, value, name) {
+      combo.dataset.value = value || '';
+      combo.dataset.name  = name  || '';
+      const { input } = relComboParts(combo);
+      input.value = name || '';
+      if (combo._basePlaceholder) input.placeholder = combo._basePlaceholder;
+    }
+
+    // 권한상 잠긴(mute: disabled+readOnly) 입력칸이거나 로딩 중이면 열지 않는다
+    function relComboLocked(input) {
+      return input.disabled || input.readOnly;
+    }
+
+    function relComboOpen(combo, query) {
+      const { input, list } = relComboParts(combo);
+      if (relComboLocked(input)) return;
+      const items = combo._items || [];
+      const q = relNormalize(query);
+      const matches = q ? items.filter(it => relNormalize(it.name).includes(q)) : items;
+      const shown = matches.slice(0, REL_COMBO_RENDER_MAX);
+      const selected = combo.dataset.value;
+      const frag = document.createDocumentFragment();
+      const msg = text => { const li = document.createElement('li'); li.className = 'rel-combo-msg'; li.textContent = text; frag.appendChild(li); };
+      if (!matches.length) msg(q ? '검색 결과가 없어요' : '선택할 수 있는 항목이 없어요');
+      shown.forEach((it, i) => {
+        const li = document.createElement('li');
+        li.id = `${list.id}_o${i}`;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', it.value === selected ? 'true' : 'false');
+        li.dataset.index = i;
+        li.textContent = it.name;
+        frag.appendChild(li);
+      });
+      if (matches.length > shown.length) msg(`외 ${matches.length - shown.length}개 — 이름을 입력해 찾아주세요`);
+      list.replaceChildren(frag);
+      list.scrollTop = 0;
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      combo._shown = shown;
+      // 검색어가 있으면 첫 결과, 없으면 현재 선택 항목을 활성화 → 방향키·Enter 기준점
+      relComboSetActive(combo, q ? (shown.length ? 0 : -1) : shown.findIndex(it => it.value === selected));
+    }
+
+    function relComboSetActive(combo, idx) {
+      const { input, list } = relComboParts(combo);
+      const opts = list.querySelectorAll('li[role="option"]');
+      opts.forEach((o, i) => o.classList.toggle('is-active', i === idx));
+      combo._active = idx;
+      const o = opts[idx];
+      if (!o) { input.removeAttribute('aria-activedescendant'); return; }
+      input.setAttribute('aria-activedescendant', o.id);
+      // 목록 안에서만 스크롤(페이지는 움직이지 않게)
+      if (o.offsetTop < list.scrollTop) list.scrollTop = o.offsetTop;
+      else if (o.offsetTop + o.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = o.offsetTop + o.offsetHeight - list.clientHeight;
+    }
+
+    function relComboClose(combo) {
+      const { input, list } = relComboParts(combo);
+      list.hidden = true;
+      list.replaceChildren();
+      combo._shown = [];
+      combo._active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      // 입력만 하고 고르지 않았으면 선택값은 그대로, 입력칸은 선택한 이름으로 되돌린다
+      input.value = combo.dataset.name || '';
+      if (combo._basePlaceholder) input.placeholder = combo._basePlaceholder;
+    }
+
+    function relComboChoose(combo, it) {
+      const prev = combo.dataset.value;
+      relComboSetValue(combo, it.value, it.name);
+      relComboClose(combo);
+      if (combo.dataset.kind === 'species' && prev !== it.value) onRelSpeciesChange(combo.closest('.relation-item'));
+    }
+
+    function relComboKeydown(combo, e) {
+      const { input, list } = relComboParts(combo);
+      const composing = e.isComposing || e.keyCode === 229;
+      if (e.key === 'Enter') {
+        e.preventDefault();   // 검색칸 Enter로 폼(관계 저장)이 제출되지 않게 — 항상 차단
+        // 한글 확정 Enter(조합 중, 또는 확정 직후 중복 keydown)는 항목 선택으로 이어지지 않게
+        if (composing || performance.now() - relLastCompositionEnd < 120) return;
+        if (!list.hidden && combo._active >= 0 && combo._shown[combo._active]) relComboChoose(combo, combo._shown[combo._active]);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!composing) e.preventDefault();
+        if (list.hidden) { relComboOpen(combo, input.value === (combo.dataset.name || '') ? '' : input.value); return; }
+        const n = combo._shown.length;
+        if (!n) return;
+        const cur = combo._active ?? -1;
+        const next = e.key === 'ArrowDown' ? Math.min(cur + 1, n - 1) : Math.max(cur - 1, 0);
+        relComboSetActive(combo, next);
+        return;
+      }
+      if (e.key === 'Escape' && !composing && !list.hidden) {
+        e.preventDefault();
+        relComboClose(combo);
+      }
+    }
+
+    function relComboInit(combo) {
+      const { input, list } = relComboParts(combo);
+      combo._active = -1;
+      combo._shown = [];
+      const openFromFocus = () => {
+        if (relComboLocked(input)) return;
+        // 선택된 이름이 그대로 있으면 비우고(이름은 placeholder로) 전체 목록을 보여준다 → 바로 입력해 검색
+        if (input.value && input.value === (combo.dataset.name || '')) {
+          combo._basePlaceholder = combo._basePlaceholder || input.placeholder;
+          input.placeholder = combo.dataset.name;
+          input.value = '';
+        }
+        relComboOpen(combo, input.value);
+      };
+      combo._basePlaceholder = input.placeholder;
+      input.addEventListener('focus', openFromFocus);
+      input.addEventListener('click', () => { if (list.hidden) openFromFocus(); });
+      // 선택 직후 blur로 한글 조합이 확정되며 input이 늦게 오는 경우 등, 포커스가 떠난 칸은 다시 열지 않는다
+      const isFocused = () => document.activeElement === input;
+      input.addEventListener('input', () => { if (isFocused()) relComboOpen(combo, input.value); });
+      input.addEventListener('compositionend', () => { relLastCompositionEnd = performance.now(); if (isFocused()) relComboOpen(combo, input.value); });
+      input.addEventListener('keydown', e => relComboKeydown(combo, e));
+      input.addEventListener('blur', () => relComboClose(combo));
+      // 항목을 누르는 동안 입력칸 포커스를 유지 → blur로 목록이 먼저 닫혀 클릭이 사라지지 않게
+      list.addEventListener('mousedown', e => e.preventDefault());
+      list.addEventListener('click', e => {
+        const li = e.target.closest('li[role="option"]');
+        const it = li && combo._shown[+li.dataset.index];
+        if (!it) return;
+        // 먼저 blur해 진행 중인 한글 조합을 확정·종료한 뒤 선택값을 넣는다(모바일 키보드도 닫힘).
+        // 조합이 남은 채 값을 바꾸면 이후 입력이 이 칸으로 되돌아오는 경우가 있다.
+        input.blur();
+        relComboChoose(combo, it);
+      });
+    }
+
+    // 목록 밖을 누르면 닫기 — 보통은 blur로 닫히고, 이건 비포커스 영역 탭으로 blur가 안 생기는 경우(iOS 등)의 보완.
+    // pointerdown에서 닫으면 목록 높이만큼 화면이 밀려 뒤따르는 터치 탭이 엉뚱한 곳에 떨어지므로 click(탭 완료 후)에서 처리한다.
+    document.addEventListener('click', e => {
+      document.querySelectorAll('.rel-combo-list:not([hidden])').forEach(list => {
+        const combo = list.closest('.rel-combo');
+        if (combo.contains(e.target)) return;
+        const { input } = relComboParts(combo);
+        if (document.activeElement === input) input.blur();
+        else relComboClose(combo);
+      });
+    });
+
+    // 선택한 종족의 개체 목록 — 기존과 같은 조회(권한·정렬 동일), 1000개씩 끝까지 불러와 목록 뒤쪽 개체도 검색되게 한다
+    async function loadRelChars(item) {
+      const spCombo = item.querySelector('.rel-combo[data-kind="species"]');
+      const chCombo = item.querySelector('.rel-combo[data-kind="char"]');
+      if (!spCombo || !chCombo) return;
+      const { input } = relComboParts(chCombo);
+      const speciesName = spCombo.dataset.name;
+      // 종족을 빠르게 바꿨을 때 늦게 도착한 이전 종족 응답이 목록을 덮어쓰지 않도록 요청 토큰으로 구분
+      const loadToken = (chCombo._relLoadToken || 0) + 1;
+      chCombo._relLoadToken = loadToken;
+      chCombo._items = [];
+      relComboClose(chCombo);
+      input.disabled = true;
+
+      if (!speciesName) { chCombo._basePlaceholder = input.placeholder = '종족을 먼저 선택해주세요'; return; }
+      chCombo._basePlaceholder = input.placeholder = '개체 불러오는 중...';
 
       const pageSize = 1000;
       let from = 0;
@@ -841,9 +1043,25 @@
         if (data.length < pageSize) break;
         from += pageSize;
       }
+      if (chCombo._relLoadToken !== loadToken) return;
 
-      charSelect.innerHTML = '<option value="">개체 선택</option>' +
-        allChars.map(c => `<option value="${c.id}" data-name="${c.name}" ${String(c.id) === savedId ? 'selected' : ''}>${c.name}</option>`).join('');
+      chCombo._items = allChars.map(c => ({ value: String(c.id), name: c.name ?? '' }));
+      // 저장된 관계 개체가 목록에 있으면 최신 이름으로 표시(없으면 저장값 유지 — 기존 fallback과 동일)
+      const cur = chCombo._items.find(c => c.value === chCombo.dataset.value);
+      if (cur) relComboSetValue(chCombo, cur.value, cur.name);
+      chCombo._basePlaceholder = input.placeholder = '개체 검색·선택';
+      if (!input.readOnly) input.disabled = false;   // 권한상 잠긴(mute) 칸은 다시 열지 않음
+    }
+
+    // 사용자가 종족을 바꾸면 이전 개체 선택·개체 검색어를 초기화한 뒤 새 종족 개체를 불러온다
+    function onRelSpeciesChange(item) {
+      const chCombo = item?.querySelector('.rel-combo[data-kind="char"]');
+      if (!chCombo) return;
+      delete item.dataset.charId;
+      delete item.dataset.charName;
+      delete item.dataset.speciesName;
+      relComboSetValue(chCombo, '', '');
+      loadRelChars(item);
     }
 
     function collectSections() {
@@ -864,16 +1082,16 @@
         } else if (type === 'relation') {
           const relations = [];
           card.querySelectorAll('.relation-item').forEach(item => {
-            const speciesOpt = item.querySelector('.rel-species-select option:checked');
-            const charOpt    = item.querySelector('.rel-char-select option:checked');
-            // loadRelChars 비동기 미완료 시 data 속성 fallback 사용
-            const charId   = charOpt?.value || item.dataset.charId   || '';
-            const charName = charOpt?.dataset.name || charOpt?.textContent.trim() || item.dataset.charName || '';
+            // 콤보박스 선택값(.rel-combo dataset) — 저장값 fallback은 기존과 동일하게 유지
+            const spCombo  = item.querySelector('.rel-combo[data-kind="species"]');
+            const chCombo  = item.querySelector('.rel-combo[data-kind="char"]');
+            const charId   = chCombo?.dataset.value || item.dataset.charId   || '';
+            const charName = chCombo?.dataset.name  || item.dataset.charName || '';
             if (!charId) return;
             relations.push({
               char_id:        charId,
               char_name:      charName,
-              species_name:   speciesOpt?.dataset?.name || item.dataset.speciesName || '',
+              species_name:   spCombo?.dataset.name || item.dataset.speciesName || '',
               relation_label: item.querySelector('.rel-label').value.trim(),
               description: (() => { const c = item.querySelector('.ql-container'); const q = c && Quill.find(c); return q && q.getLength() > 1 ? stripUnsafeImages(q.root.innerHTML) : ''; })(),
             });
@@ -1166,8 +1384,16 @@
       addedCategories = c.char_categories || [];
       renderAddedCategories();
 
-      const { data: spList } = await sb.from('species').select('id, name').order('name');
-      allSpecies = spList || [];
+      // 관계 대상 종족 목록 — 기본 조회 행 제한(1000)에 걸려 뒤쪽 종족이 빠지지 않도록 페이지 단위로 전부 로드
+      const spList = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('species').select('id, name').order('name').range(from, from + 999);
+        if (error) { console.error('관계 설정 종족 목록 로드 실패:', error); break; }
+        if (!data?.length) break;
+        spList.push(...data);
+        if (data.length < 1000) break;
+      }
+      allSpecies = spList;
 
       // 워터마크는 편집자(로그인 사용자)나 개체 소유주가 아니라 "개체가 속한 종족의 종족주" 기준이다.
       // admin/staff가 대신 편집해도 결과가 같아야 하므로 편집자 역할로 분기하지 않는다.

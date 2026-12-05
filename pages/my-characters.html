@@ -49,6 +49,71 @@
     .folder-share-btn.is-stop  { border-color:var(--border); color:var(--text-sub); }
     .folder-share-btn.is-stop:hover { border-color:#ef4444; color:#ef4444; background:#fff5f5; }
 
+    /* 태그 칩 — 폴더 칩 줄 바로 아래(전체 칩 없음). 폴더 칩보다 낮고 둥근 보조 칩 */
+    .folder-chips.has-tag-row { margin-bottom:8px; }
+    .tag-chips { gap:6px 5px; align-items:center; }
+    /* 라벨(가격표) 모양 — 왼쪽 뾰족 + 장식용 구멍.
+       버튼 배경 = 테두리 색, ::before(1px 안쪽) = 칩 안쪽 색, ::after = 구멍. 호버해도 × 로 바뀌지 않음 */
+    .tag-chips .folder-chip {
+      --tag-line:var(--border); --tag-fill:#fff;
+      position:relative; isolation:isolate;
+      padding:3px 10px 3px 21px; border:none; border-radius:0 4px 4px 0;
+      background:var(--tag-line); font-size:12px; font-weight:600; line-height:1.5; color:var(--text-sub);
+      clip-path:polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%);
+    }
+    .tag-chips .folder-chip::before {
+      content:''; position:absolute; inset:1px; z-index:-1;
+      background:var(--tag-fill); border-radius:0 3px 3px 0;
+      clip-path:polygon(10.2px 0, 100% 0, 100% 100%, 10.2px 100%, 0 50%);
+    }
+    .tag-chips .folder-chip::after {
+      content:''; position:absolute; left:10px; top:50%; width:5px; height:5px; margin-top:-2.5px;
+      border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1px var(--tag-line);
+    }
+    .tag-chips .folder-chip:hover  { --tag-line:var(--sky-dark); color:var(--sky-deep); background:var(--tag-line); }
+    .tag-chips .folder-chip.active { --tag-line:var(--sky-dark); --tag-fill:var(--sky-dark); color:#fff; background:var(--tag-line); }
+    .tag-chips .folder-chip-count  { font-size:11px; margin-left:3px; }
+    .tag-chips .folder-chip-shared { font-size:10px; margin-left:2px; }
+    /* 태그 관리 — 작은 보조 버튼. 보이는 크기는 작게, 누르는 영역은 ::after 로 넓힌다(옆 칩과 겹치지 않는 범위) */
+    .tag-chips .folder-chip-manage {
+      position:relative; padding:3px 10px; border:1px solid var(--border); border-radius:999px;
+      background:transparent; font-size:12px; font-weight:600; line-height:1.5; color:var(--text-mute);
+    }
+    .tag-chips .folder-chip-manage::after { content:''; position:absolute; inset:-3px -2px; }
+    .tag-chips .folder-chip-manage:hover { background:var(--sky-pale); border-color:var(--sky-dark); color:var(--sky-deep); }
+    @media (max-width:767px) {
+      /* 모바일 폴더 칩(≈28px)보다 낮게 유지(≈26px). 줄 간격 8px 안에서 관리 버튼 누르는 영역을 위아래 7px씩 넓힘 */
+      .tag-chips { gap:8px 6px; }
+      .tag-chips .folder-chip-manage { padding:3px 12px; }
+      .tag-chips .folder-chip-manage::after { inset:-7px -3px; }        /* 터치 영역 ≈ 40px */
+    }
+    .tag-select-empty { font-size:13px; color:var(--text-mute); padding:4px 0; margin:0; }
+    .tag-select-footer { display:flex; justify-content:flex-end; flex-shrink:0; }
+
+    /* 태그 관리 — 태그별 "개체 상세에 표시" 토글(기본 OFF). 기존 줄 아래 한 줄을 통째로 누를 수 있다 */
+    .folder-list-item.tag-list-item { flex-wrap:wrap; row-gap:2px; padding-bottom:6px; }   /* 뒤쪽 .folder-list-item(padding 10px)보다 우선 */
+    .tag-detail-toggle {
+      flex-basis:100%; display:flex; align-items:center; gap:8px; margin:0; padding:0 0 0 22px; min-height:24px;
+      cursor:pointer; user-select:none;
+    }
+    .tag-modal-note { margin:0; font-size:12px; line-height:1.5; color:var(--text-mute); flex-shrink:0; }
+    .tag-detail-switch {
+      appearance:none; -webkit-appearance:none; flex-shrink:0; position:relative; margin:0;
+      width:32px; height:18px; border-radius:999px; background:var(--border); cursor:pointer; transition:background 0.15s;
+    }
+    .tag-detail-switch::after {
+      content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%;
+      background:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.2); transition:transform 0.15s;
+    }
+    .tag-detail-switch:checked { background:var(--sky-dark); }
+    .tag-detail-switch:checked::after { transform:translateX(14px); }
+    .tag-detail-switch:focus-visible { outline:2px solid var(--sky-dark); outline-offset:2px; }
+    .tag-detail-switch:disabled { opacity:0.5; cursor:default; }
+    .tag-detail-label { font-size:12px; font-weight:600; color:var(--text-sub); }
+    @media (max-width:767px) {
+      .tag-detail-toggle { min-height:32px; }   /* 모바일: 토글 줄 전체를 눌러도 되도록 높이 확보 */
+    }
+
     /* 이름 표시 설정 — 검색/필터 행과 별개로, 검색바 바로 위에서 목록 표시 옵션으로 독립된 행 */
     .name-mode-row { display:flex; justify-content:flex-end; flex-wrap:wrap; margin-bottom:12px; }
     .name-mode-toggle { display:flex; align-items:center; gap:6px; flex-shrink:0; }
@@ -459,6 +524,9 @@
         </div>
 
         <div class="folder-chips" id="folderChips"></div>
+        <!-- 태그 줄 — 폴더 칩 줄 바로 아래(태그 SQL 미적용·조회 실패 시 숨김) -->
+        <div class="folder-chips tag-chips" id="tagChips" style="display:none;"></div>
+        <!-- 공유 바 — 선택한 폴더 또는 태그의 공유 상태(둘은 동시에 선택되지 않음) -->
         <div class="folder-share-bar" id="folderShareBar" style="display:none;"></div>
 
         <!-- 이름 표시 설정 — 검색/필터와 성격이 달라 별도 행(검색바 바로 위, 우측 정렬)으로 분리 -->
@@ -521,7 +589,7 @@
   </div>
 
   <footer class="footer">
-    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.7</span></p>
+    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.8</span></p>
   </footer>
 
   <!-- 폴더 관리 모달 -->
@@ -549,6 +617,42 @@
         <button onclick="closeFolderSelectModal()" style="border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-mute);">✕</button>
       </div>
       <div class="folder-list" id="folderSelectList"></div>
+      <div class="tag-select-footer" id="folderSelectTagRow" style="display:none;">
+        <button type="button" class="folder-chip-manage" onclick="openTagSelectFromFolderModal()">태그 설정</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 태그 관리 모달 (폴더 관리와 같은 화면) -->
+  <div id="tagModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="max-width:380px; max-height:80vh;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h3 class="modal-title">태그 관리</h3>
+        <button onclick="closeTagModal()" style="border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-mute);">✕</button>
+      </div>
+      <p class="tag-modal-note" id="tagModalNote">개체 상세에 표시를 켠 태그는 다른 연구원도 개체 상세에서 볼 수 있어요.</p>
+      <div class="folder-list" id="tagList"></div>
+      <div class="folder-add-row">
+        <input type="text" id="tagAddInput" class="folder-add-input" placeholder="새 태그 이름..." maxlength="20"
+          onkeydown="if(event.key==='Enter') addTag()">
+        <button onclick="addTag()" class="btn-secondary" style="padding:9px 16px; font-size:13px; flex-shrink:0;">추가</button>
+      </div>
+      <p id="tagModalError" style="font-size:13px; color:#ef4444; margin:0; min-height:18px;"></p>
+    </div>
+  </div>
+
+  <!-- 태그 설정 모달 — 개체 하나를 여러 태그에 담기/빼기(누를 때마다 바로 반영) -->
+  <div id="tagSelectModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="max-width:280px; max-height:70vh;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h3 class="modal-title">태그 설정</h3>
+        <button onclick="closeTagSelectModal()" style="border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-mute);">✕</button>
+      </div>
+      <div class="folder-list" id="tagSelectList"></div>
+      <p id="tagSelectError" style="font-size:13px; color:#ef4444; margin:0; min-height:18px;"></p>
+      <div class="tag-select-footer">
+        <button type="button" class="folder-chip-manage" onclick="closeTagSelectModal(); openTagModal();">태그 관리</button>
+      </div>
     </div>
   </div>
 
@@ -583,6 +687,16 @@
     let openMenuId          = null;
     let menuTargetChar      = null;
     let addCharFolderFilter = 'all';
+    // 태그 — 개체 하나가 여러 태그에 들어갈 수 있다(character_tag_items 다대다)
+    let tagsEnabled         = false;      // 태그 테이블 조회 성공 시에만 true(SQL 미적용이면 태그 UI 숨김)
+    let allTags             = [];
+    let tagMembers          = new Map();  // tag_id → Set(character_id)
+    let activeTag           = null;       // 선택한 태그 id — 폴더 선택과 동시에 걸리지 않는다
+    let tagSelectCharId     = null;
+    let tagBusy             = false;
+    let tagDragSrcId        = null;
+    let tagTouchSrcId       = null;
+    let tagTouchSrcEl       = null;
     let dragSrcId           = null;
     let touchDragSrcId      = null;
     let touchDragSrcEl      = null;
@@ -601,7 +715,7 @@
     function currentPageSize() {
       const cols  = viewCols === 'default' ? defaultViewCols() : viewCols;
       const slots = cols * CHAR_PAGE_ROWS;
-      return typeof activeFolder === 'number' ? slots - 1 : slots;
+      return isAddableView() ? slots - 1 : slots;
     }
 
     function ensurePagerSize() {
@@ -790,7 +904,7 @@
       if (!currentUser) { window.location.href = 'login.html'; return; }
 
       const nickname = currentUser.user_metadata?.display_name || currentUser.user_metadata?.nickname || '유저';
-      const [{ data: chars, error }, { data: folders }, settings, orderRes] = await Promise.all([
+      const [{ data: chars, error }, { data: folders }, settings, orderRes, tagRes] = await Promise.all([
         getMyCharacters(currentUser.id, nickname),
         sb.from('character_folders').select('*').eq('user_id', currentUser.id).order('created_at'),
         getUserSettings(currentUser.id).catch(e => {
@@ -798,7 +912,18 @@
           return { ...DEFAULT_USER_SETTINGS };
         }),
         loadCustomOrder(currentUser.id),
+        loadTags(currentUser.id),
       ]);
+
+      // 태그 조회 실패(SQL 미적용·네트워크) 시 태그 줄만 숨기고 폴더 기능은 그대로 쓴다
+      if (tagRes.error) {
+        console.warn('[my-characters] 태그 조회 실패 — 태그 숨김:', tagRes.error);
+      } else {
+        tagsEnabled = true;
+        allTags     = applySavedTagOrder(tagRes.tags);
+        tagMembers  = new Map(allTags.map(t => [t.id, new Set()]));
+        tagRes.links.forEach(l => tagMembers.get(l.tag_id)?.add(l.character_id));
+      }
 
       nameDisplayMode = settings.character_name_display_mode === 'owner' ? 'owner' : 'registered';
       updateNameModeButtons();
@@ -861,21 +986,24 @@
     // ── 폴더 칩 ───────────────────────────────────────
     function renderFolderChips() {
       const noneCount = allChars.filter(isUnclassified).length;
+      // 태그를 선택한 동안에는 폴더 칩을 하나도 강조하지 않는다(폴더 '전체'를 누르면 태그 선택 해제)
+      const folderSel = activeTag === null ? activeFolder : null;
       document.getElementById('folderChips').innerHTML = `
-        <button class="folder-chip ${activeFolder === 'all' ? 'active' : ''}" onclick="setFolderFilter('all')">
+        <button class="folder-chip ${folderSel === 'all' ? 'active' : ''}" onclick="setFolderFilter('all')">
           전체<span class="folder-chip-count">${allChars.length}</span>
         </button>
-        <button class="folder-chip ${activeFolder === 'none' ? 'active' : ''}" onclick="setFolderFilter('none')">
+        <button class="folder-chip ${folderSel === 'none' ? 'active' : ''}" onclick="setFolderFilter('none')">
           미분류<span class="folder-chip-count">${noneCount}</span>
         </button>
         ${allFolders.map(f => {
           const cnt = allChars.filter(c => c.folder_id === f.id).length;
-          return `<button class="folder-chip ${activeFolder === f.id ? 'active' : ''}" onclick="setFolderFilter(${f.id})">
+          return `<button class="folder-chip ${folderSel === f.id ? 'active' : ''}" onclick="setFolderFilter(${f.id})">
             ${escHtml(f.name)}${f.is_public ? '<span class="folder-chip-shared" title="공유 중">🔗</span>' : ''}<span class="folder-chip-count">${cnt}</span>
           </button>`;
         }).join('')}
         <button class="folder-chip-manage" onclick="openFolderModal()">폴더 관리</button>
       `;
+      renderTagChips();
       renderFolderShareBar();
     }
 
@@ -884,6 +1012,7 @@
     // 공유 중지/재공유해도 바뀌지 않는다. share_id가 없으면(SQL 미적용) 공유 UI를 숨긴다.
     function renderFolderShareBar() {
       const bar    = document.getElementById('folderShareBar');
+      if (activeTag !== null) { renderTagShareBar(bar); return; }
       const folder = typeof activeFolder === 'number' ? allFolders.find(f => f.id === activeFolder) : null;
       if (!folder || !folder.share_id) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
       bar.innerHTML = folder.is_public
@@ -933,13 +1062,19 @@
 
     function setFolderFilter(val) {
       activeFolder = val;
+      activeTag    = null;
       renderFolderChips();
       filterCards();
     }
 
+    // 폴더 또는 태그 하나를 보고 있을 때 — 목록 끝에 "개체 추가" 카드가 붙는다
+    function isAddableView() {
+      return typeof activeFolder === 'number' || activeTag !== null;
+    }
+
     // ── 개체 추가 플레이스홀더 ────────────────────────
     function addCharPlaceholderHtml() {
-      return typeof activeFolder === 'number'
+      return isAddableView()
         ? `<div class="add-char-placeholder" onclick="openAddCharModal()">
              <div class="acp-sizer">
                <div class="character-img"></div>
@@ -983,6 +1118,8 @@
                   <div class="card-menu-dropdown" id="cmenu_${c.id}" style="display:none;">
                     <div class="card-menu-item" onclick="event.preventDefault(); event.stopPropagation(); openFolderSelectModal(${c.id})">폴더 변경</div>
                     ${!isUnclassified(c) ? `<div class="card-menu-item danger" onclick="event.preventDefault(); event.stopPropagation(); removeFromFolder(${c.id})">미분류로 이동</div>` : ''}
+                    ${tagsEnabled ? `<div class="card-menu-item" onclick="event.preventDefault(); event.stopPropagation(); openTagSelectModal(${c.id})">태그 설정</div>` : ''}
+                    ${activeTag !== null ? `<div class="card-menu-item danger" onclick="event.preventDefault(); event.stopPropagation(); removeFromActiveTag(${c.id})">이 태그에서 빼기</div>` : ''}
                   </div>
                 </div>
               </div>
@@ -1041,7 +1178,15 @@
           ${escHtml(f.name)}${isCurrent ? ' ✓' : ''}
         </div>`;
       }).join('');
+      // 좁은 카드(⋮ 대신 이 모달이 바로 열림)에서도 태그를 바꿀 수 있게 태그 설정 버튼을 둔다
+      document.getElementById('folderSelectTagRow').style.display = tagsEnabled ? 'flex' : 'none';
       document.getElementById('folderSelectModal').style.display = 'flex';
+    }
+
+    function openTagSelectFromFolderModal() {
+      const charId = menuTargetChar;
+      closeFolderSelectModal();
+      if (charId !== null) openTagSelectModal(charId);
     }
 
     function closeFolderSelectModal() {
@@ -1155,6 +1300,7 @@
       const filtered = allChars.filter(c => {
         if (activeFolder === 'none' && !isUnclassified(c))                    return false;
         if (typeof activeFolder === 'number' && c.folder_id !== activeFolder) return false;
+        if (activeTag !== null && !tagHas(activeTag, c.id))                   return false;
         // 등록명 + 소유주명(owner_custom_name) 둘 다 검색 — 이름 표시 모드와 무관
         const matchName    = !q || [c.name, c.owner_custom_name].some(n => n && n.toLowerCase().includes(q));
         const matchSpecies = !species || c.species_name === species;
@@ -1163,8 +1309,8 @@
 
       document.getElementById('noResult').style.display = 'none';
 
-      // 빈 폴더 — 추가 카드만 표시
-      if (typeof activeFolder === 'number' && !q && !species && filtered.length === 0) {
+      // 빈 폴더·태그 — 추가 카드만 표시
+      if (isAddableView() && !q && !species && filtered.length === 0) {
         document.getElementById('charGrid').innerHTML  = addCharPlaceholderHtml();
         document.getElementById('paginationWrap').innerHTML = '';
         return;
@@ -1195,6 +1341,8 @@
       if (species) document.getElementById('speciesFilter').value = species;
       if (folder === 'none') activeFolder = 'none';
       else if (folder) { const fid = parseInt(folder); if (!isNaN(fid)) activeFolder = fid; }
+      const tid = parseInt(p.get('tag'));
+      if (tagsEnabled && allTags.some(t => t.id === tid)) { activeTag = tid; activeFolder = 'all'; }
       const sort = p.get('sort');
       if (sort && (['species','recent','name'].includes(sort) || (sort === 'custom' && customOrder))) {
         currentSort = sort;
@@ -1211,6 +1359,8 @@
       if (activeFolder === 'none')             url.searchParams.set('folder', 'none');
       else if (typeof activeFolder === 'number') url.searchParams.set('folder', String(activeFolder));
       else                                     url.searchParams.delete('folder');
+      if (activeTag !== null) url.searchParams.set('tag', String(activeTag));
+      else                    url.searchParams.delete('tag');
       if (currentSort !== 'species') url.searchParams.set('sort', currentSort);
       else                           url.searchParams.delete('sort');
       url.searchParams.delete('page');
@@ -1221,8 +1371,9 @@
     function openAddCharModal() {
       addCharFolderFilter = 'all';
       const folder = allFolders.find(f => f.id === activeFolder);
+      const tag    = activeTag !== null ? allTags.find(t => t.id === activeTag) : null;
       document.getElementById('addCharModalTitle').textContent =
-        folder ? `"${folder.name}" 에 개체 추가` : '개체 추가';
+        tag ? `"#${tag.name}" 에 개체 추가` : folder ? `"${folder.name}" 에 개체 추가` : '개체 추가';
       document.getElementById('addCharSearch').value = '';
       renderAddCharFolderTabs();
       renderAddCharGrid();
@@ -1241,6 +1392,7 @@
       const q = document.getElementById('addCharSearch').value.trim().toLowerCase();
       const candidates = allChars.filter(c => {
         if (typeof activeFolder === 'number' && c.folder_id === activeFolder) return false;
+        if (activeTag !== null && tagHas(activeTag, c.id))                   return false;
         if (addCharFolderFilter === 'none' && c.folder_id) return false;
         if (typeof addCharFolderFilter === 'number' && c.folder_id !== addCharFolderFilter) return false;
         return !q || c.name.toLowerCase().includes(q) || (c.species_name || '').toLowerCase().includes(q);
@@ -1264,6 +1416,10 @@
     }
 
     async function addCharToFolder(charId) {
+      if (activeTag !== null) {
+        if (await addCharToTag(activeTag, charId)) renderAddCharGrid();
+        return;
+      }
       if (typeof activeFolder !== 'number') return;
       const { error } = await sb.from('characters')
         .update({ folder_id: activeFolder })
@@ -1492,6 +1648,392 @@
       touchDragSrcEl = null;
     }
 
+    // ══ 태그 ═══════════════════════════════════════════
+    // 저장 위치: character_tags(태그) + character_tag_items(tag_id, character_id — 중복 불가 PK)
+    // (supabase/character_tags_1205.sql). 폴더와 같은 화면·조작, 공유도 같은 방식(is_public 토글 + 고정 share_id).
+    // 개체 수는 폴더처럼 "지금 내 목록(allChars)에 있는 개체" 기준으로 센다.
+
+    // 태그 + 내 태그 연결 전체 — 연결은 응답 행 수 상한과 무관하게 끝까지 페이지로 읽는다.
+    async function loadTags(userId) {
+      try {
+        const { data: tags, error } = await sb.from('character_tags')
+          .select('id, name, created_at, is_public, share_id, show_on_detail')
+          .eq('user_id', userId).order('created_at').order('id');
+        if (error || !Array.isArray(tags)) return { error: error || new Error('INVALID_RESPONSE') };
+        const links = [];
+        if (tags.length) {
+          for (let from = 0; ; ) {
+            const { data, error: e2 } = await sb.from('character_tag_items')
+              .select('tag_id, character_id')
+              .order('tag_id').order('character_id')
+              .range(from, from + 999);
+            if (e2) return { error: e2 };
+            if (!data || !data.length) break;
+            links.push(...data);
+            from += data.length;
+          }
+        }
+        return { tags, links, error: null };
+      } catch (e) { return { error: e }; }
+    }
+
+    function tagHas(tagId, charId) { return !!tagMembers.get(tagId)?.has(charId); }
+    function tagCount(tagId) {
+      const set = tagMembers.get(tagId);
+      return set ? allChars.filter(c => set.has(c.id)).length : 0;
+    }
+
+    // ── 태그 칩 (폴더 칩 바로 아래 줄, '전체' 칩 없음) ──
+    function renderTagChips() {
+      const el = document.getElementById('tagChips');
+      document.getElementById('folderChips').classList.toggle('has-tag-row', tagsEnabled);
+      if (!tagsEnabled) { el.style.display = 'none'; el.innerHTML = ''; return; }
+      el.innerHTML = allTags.map(t => `<button class="folder-chip ${activeTag === t.id ? 'active' : ''}" onclick="setTagFilter(${t.id})">
+            ${escHtml(t.name)}${t.is_public ? '<span class="folder-chip-shared" title="공유 중">🔗</span>' : ''}<span class="folder-chip-count">${tagCount(t.id)}</span>
+          </button>`).join('')
+        + `<button class="folder-chip-manage" onclick="openTagModal()">태그 관리</button>`;
+      el.style.display = 'flex';
+    }
+
+    // 태그 선택 — 폴더 선택은 '전체'로 돌린다. 선택한 태그를 다시 누르면 해제(= 전체).
+    function setTagFilter(id) {
+      activeTag    = activeTag === id ? null : id;
+      activeFolder = 'all';
+      renderFolderChips();
+      filterCards();
+    }
+
+    // ── 태그 공유 (폴더 공유와 같은 동작) ──────────────
+    function renderTagShareBar(bar) {
+      const tag = allTags.find(t => t.id === activeTag);
+      if (!tag || !tag.share_id) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+      bar.innerHTML = tag.is_public
+        ? `<span class="folder-share-state is-on">🔗 공유 중인 태그예요</span>
+           <button type="button" class="folder-share-btn" onclick="copyTagShareLink(${tag.id})">링크 복사</button>
+           <button type="button" class="folder-share-btn is-stop" onclick="setTagPublic(${tag.id}, false)">공유 중지</button>`
+        : `<button type="button" class="folder-share-btn" onclick="setTagPublic(${tag.id}, true)">공유</button>`;
+      bar.style.display = 'flex';
+    }
+
+    function tagShareUrl(tag) {
+      return `${window.location.origin}/pages/shared-character-folder.html?tag=${encodeURIComponent(tag.share_id)}`;
+    }
+
+    async function setTagPublic(id, isPublic) {
+      const tag = allTags.find(t => t.id === id);
+      if (!tag) return;
+      if (!isPublic && !confirm(`"#${tag.name}" 태그 공유를 중지할까요?\n공유 링크로 더 이상 볼 수 없게 됩니다.`)) return;
+      document.querySelectorAll('#folderShareBar button').forEach(b => { b.disabled = true; });
+      const { data, error } = await sb.from('character_tags')
+        .update({ is_public: isPublic }).eq('id', id).eq('user_id', currentUser.id)
+        .select('id, is_public, share_id');
+      if (error || !data || !data.length) {
+        console.error('[my-characters] 태그 공유 상태 변경 실패:', error);
+        alert(isPublic ? '태그 공유에 실패했어요. 다시 시도해주세요.' : '공유 중지에 실패했어요. 다시 시도해주세요.');
+        renderFolderShareBar();
+        return;
+      }
+      tag.is_public = data[0].is_public;
+      tag.share_id  = data[0].share_id;
+      renderFolderChips();
+      if (isPublic) await copyTagShareLink(id);
+    }
+
+    async function copyTagShareLink(id) {
+      const tag = allTags.find(t => t.id === id);
+      if (!tag || !tag.share_id) return;
+      const url = tagShareUrl(tag);
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('공유 링크를 복사했어요.\n링크를 받은 사람은 로그인 없이 이 태그를 볼 수 있어요.');
+      } catch {
+        prompt('아래 링크를 복사해주세요.', url);
+      }
+    }
+
+    // ── 개체 ↔ 태그 연결 ──────────────────────────────
+    // 같은 태그에 다시 담아도 DB PK 가 막고(ignoreDuplicates), 화면은 Set 이라 한 번만 보인다.
+    async function addCharToTag(tagId, charId) {
+      const { error } = await sb.from('character_tag_items')
+        .upsert({ tag_id: tagId, character_id: charId }, { onConflict: 'tag_id,character_id', ignoreDuplicates: true });
+      if (error) { console.error('[my-characters] 태그 담기 실패:', error); alert('태그에 담지 못했어요.'); return false; }
+      if (!tagMembers.has(tagId)) tagMembers.set(tagId, new Set());
+      tagMembers.get(tagId).add(charId);
+      renderFolderChips();
+      filterCards();
+      return true;
+    }
+
+    // 이 태그 연결만 지운다(다른 태그·폴더·개체는 그대로)
+    async function removeCharFromTag(tagId, charId) {
+      const { error } = await sb.from('character_tag_items')
+        .delete().eq('tag_id', tagId).eq('character_id', charId);
+      if (error) { console.error('[my-characters] 태그 빼기 실패:', error); alert('태그에서 빼지 못했어요.'); return false; }
+      tagMembers.get(tagId)?.delete(charId);
+      renderFolderChips();
+      filterCards();
+      return true;
+    }
+
+    function removeFromActiveTag(charId) {
+      if (openMenuId) {
+        const el = document.getElementById(openMenuId);
+        if (el) el.style.display = 'none';
+        openMenuId = null;
+      }
+      if (activeTag !== null) removeCharFromTag(activeTag, charId);
+    }
+
+    // ── 태그 설정 모달 (개체 하나 → 여러 태그 담기/빼기) ──
+    function openTagSelectModal(charId) {
+      if (openMenuId) {
+        const el = document.getElementById(openMenuId);
+        if (el) el.style.display = 'none';
+        openMenuId = null;
+      }
+      tagSelectCharId = charId;
+      document.getElementById('tagSelectError').textContent = '';
+      renderTagSelectList();
+      document.getElementById('tagSelectModal').style.display = 'flex';
+    }
+
+    function closeTagSelectModal() {
+      document.getElementById('tagSelectModal').style.display = 'none';
+      tagSelectCharId = null;
+    }
+
+    document.getElementById('tagSelectModal').addEventListener('click', e => {
+      if (e.target === document.getElementById('tagSelectModal')) closeTagSelectModal();
+    });
+
+    function renderTagSelectList() {
+      const el = document.getElementById('tagSelectList');
+      if (!allTags.length) {
+        el.innerHTML = '<p class="tag-select-empty">아직 태그가 없어요. 태그 관리에서 먼저 만들어주세요.</p>';
+        return;
+      }
+      el.innerHTML = allTags.map(t => {
+        const on = tagHas(t.id, tagSelectCharId);
+        return `<div class="folder-select-item${on ? ' active' : ''}" role="checkbox" aria-checked="${on}"
+          onclick="toggleCharTag(${t.id})">#${escHtml(t.name)}${on ? ' ✓' : ''}</div>`;
+      }).join('');
+    }
+
+    async function toggleCharTag(tagId) {
+      if (tagBusy || tagSelectCharId === null) return;
+      tagBusy = true;
+      const charId = tagSelectCharId;
+      const ok = tagHas(tagId, charId) ? await removeCharFromTag(tagId, charId) : await addCharToTag(tagId, charId);
+      tagBusy = false;
+      document.getElementById('tagSelectError').textContent = ok ? '' : '저장하지 못했어요. 다시 눌러주세요.';
+      if (tagSelectCharId === charId) renderTagSelectList();
+    }
+
+    // ── 태그 관리 모달 (폴더 관리와 같은 화면·조작) ──────
+    function openTagModal() {
+      document.getElementById('tagModalError').textContent = '';
+      document.getElementById('tagAddInput').value = '';
+      renderTagList();
+      document.getElementById('tagModal').style.display = 'flex';
+      document.getElementById('tagAddInput').focus();
+    }
+
+    function closeTagModal() {
+      document.getElementById('tagModal').style.display = 'none';
+    }
+
+    document.getElementById('tagModal').addEventListener('click', e => {
+      if (e.target === document.getElementById('tagModal')) closeTagModal();
+    });
+
+    function renderTagList() {
+      const el = document.getElementById('tagList');
+      if (!allTags.length) {
+        el.innerHTML = '<p style="font-size:13px;color:var(--text-mute);padding:4px 0;">아직 태그가 없어요.</p>';
+        return;
+      }
+      el.innerHTML = allTags.map(t => `
+          <div class="folder-list-item tag-list-item" id="ti_${t.id}" draggable="true"
+            ondragstart="tagDragStart(event,${t.id})"
+            ondragover="folderDragOver(event)"
+            ondragleave="folderDragLeave(event)"
+            ondrop="tagDrop(event,${t.id})">
+            <span class="folder-list-drag" ontouchstart="tagTouchStart(event,${t.id})">⠿</span>
+            <span class="folder-list-name">#${escHtml(t.name)}</span>
+            <span class="folder-list-count">${tagCount(t.id)}개</span>
+            <button class="folder-list-edit" onclick="startEditTag(${t.id})">수정</button>
+            <button class="folder-list-del"  onclick="deleteTag(${t.id})">삭제</button>
+            <label class="tag-detail-toggle">
+              <input type="checkbox" role="switch" class="tag-detail-switch" id="tshow_${t.id}"
+                ${t.show_on_detail ? 'checked' : ''} aria-describedby="tagModalNote"
+                onchange="setTagShowOnDetail(${t.id}, this.checked, this)">
+              <span class="tag-detail-label">개체 상세에 표시</span>
+            </label>
+          </div>`).join('');
+    }
+
+    // 개체 상세에 표시(show_on_detail) — 링크 공유(is_public)와 독립. 본인 태그만 바뀐다(RLS).
+    async function setTagShowOnDetail(id, on, inputEl) {
+      const tag = allTags.find(t => t.id === id);
+      if (!tag) return;
+      const errEl = document.getElementById('tagModalError');
+      errEl.textContent = '';
+      if (inputEl) inputEl.disabled = true;
+      const { data, error } = await sb.from('character_tags')
+        .update({ show_on_detail: on }).eq('id', id).eq('user_id', currentUser.id)
+        .select('id, show_on_detail');
+      if (inputEl) inputEl.disabled = false;
+      if (error || !data || !data.length) {
+        console.error('[my-characters] 개체 상세 표시 변경 실패:', error);
+        if (inputEl) inputEl.checked = !!tag.show_on_detail;   // 화면을 저장된 값으로 되돌림
+        errEl.textContent = '설정을 저장하지 못했어요. 다시 시도해주세요.';
+        return;
+      }
+      tag.show_on_detail = !!data[0].show_on_detail;
+      if (inputEl) inputEl.checked = tag.show_on_detail;
+    }
+
+    function tagNameError(name, exceptId) {
+      if (!name) return '태그 이름을 입력해주세요.';
+      if (allTags.some(t => t.name === name && t.id !== exceptId)) return '같은 이름의 태그가 이미 있어요.';
+      return '';
+    }
+
+    async function addTag() {
+      const input = document.getElementById('tagAddInput');
+      const name  = input.value.trim();
+      const errEl = document.getElementById('tagModalError');
+      errEl.textContent = tagNameError(name, null);
+      if (errEl.textContent) return;
+      const { data, error } = await sb.from('character_tags')
+        .insert({ user_id: currentUser.id, name }).select('id, name, created_at, is_public, share_id, show_on_detail').single();
+      if (error) { errEl.textContent = error.code === '23505' ? '같은 이름의 태그가 이미 있어요.' : '태그 생성에 실패했어요.'; return; }
+      allTags.push(data);
+      tagMembers.set(data.id, new Set());
+      saveTagOrder();
+      input.value = '';
+      renderTagList();
+      renderFolderChips();
+    }
+
+    function startEditTag(id) {
+      const tag = allTags.find(t => t.id === id);
+      if (!tag) return;
+      document.getElementById(`ti_${id}`).innerHTML = `
+        <input id="tedit_${id}" class="folder-add-input" value="${escAttr(tag.name)}" maxlength="20"
+          style="flex:1;min-width:0;padding:6px 10px;font-size:13px;"
+          onkeydown="if(event.key==='Enter')confirmEditTag(${id});if(event.key==='Escape')renderTagList();">
+        <button class="folder-list-edit" onclick="confirmEditTag(${id})">저장</button>
+        <button class="folder-list-del"  onclick="renderTagList()">취소</button>
+      `;
+      document.getElementById(`tedit_${id}`)?.focus();
+    }
+
+    async function confirmEditTag(id) {
+      const name  = document.getElementById(`tedit_${id}`)?.value.trim();
+      const errEl = document.getElementById('tagModalError');
+      errEl.textContent = tagNameError(name, id);
+      if (errEl.textContent) return;
+      const { error } = await sb.from('character_tags').update({ name }).eq('id', id).eq('user_id', currentUser.id);
+      if (error) { errEl.textContent = error.code === '23505' ? '같은 이름의 태그가 이미 있어요.' : '수정에 실패했어요.'; return; }
+      const tag = allTags.find(t => t.id === id);
+      if (tag) tag.name = name;
+      renderTagList();
+      renderFolderChips();
+      filterCards();
+    }
+
+    // 태그만 지운다 — 연결은 DB 에서 CASCADE 로 함께 지워지고 개체·다른 태그·폴더는 그대로
+    async function deleteTag(id) {
+      const tag = allTags.find(t => t.id === id);
+      if (!tag) return;
+      const cnt = tagCount(id);
+      const msg = cnt > 0
+        ? `"#${tag.name}" 태그를 삭제할까요?\n개체 ${cnt}개는 삭제되지 않고 이 태그에서만 빠져요.`
+        : `"#${tag.name}" 태그를 삭제할까요?`;
+      if (!confirm(msg)) return;
+      const { error } = await sb.from('character_tags').delete().eq('id', id).eq('user_id', currentUser.id);
+      if (error) { alert('삭제에 실패했어요.'); return; }
+      allTags = allTags.filter(t => t.id !== id);
+      tagMembers.delete(id);
+      saveTagOrder();
+      if (activeTag === id) activeTag = null;
+      renderTagList();
+      renderFolderChips();
+      filterCards();
+    }
+
+    // ── 태그 순서 저장·복원 (폴더와 같은 방식, 이 기기에만) ──
+    function saveTagOrder() {
+      try { localStorage.setItem(`tag_order_${currentUser.id}`, JSON.stringify(allTags.map(t => t.id))); } catch {}
+    }
+
+    function applySavedTagOrder(tags) {
+      try {
+        const saved = localStorage.getItem(`tag_order_${currentUser.id}`);
+        if (!saved) return tags;
+        const idx = Object.fromEntries(JSON.parse(saved).map((id, i) => [id, i]));
+        return [...tags].sort((a, b) => (idx[a.id] ?? 999) - (idx[b.id] ?? 999));
+      } catch { return tags; }
+    }
+
+    function tagReorder(srcId, targetId) {
+      if (srcId === targetId) return;
+      const si = allTags.findIndex(t => t.id === srcId);
+      const ti = allTags.findIndex(t => t.id === targetId);
+      if (si < 0 || ti < 0) return;
+      const arr = [...allTags];
+      arr.splice(ti, 0, arr.splice(si, 1)[0]);
+      allTags = arr;
+      saveTagOrder();
+      renderTagList();
+      renderFolderChips();
+    }
+
+    // 드래그 오버/리브는 폴더 목록과 같은 함수(folderDragOver/folderDragLeave)를 쓴다
+    function tagDragStart(e, id) {
+      tagDragSrcId = id;
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function tagDrop(e, targetId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      tagReorder(tagDragSrcId, targetId);
+    }
+
+    function tagTouchStart(e, id) {
+      e.preventDefault();
+      tagTouchSrcId = id;
+      tagTouchSrcEl = document.getElementById(`ti_${id}`);
+      tagTouchSrcEl.style.opacity = '0.45';
+      document.addEventListener('touchmove', onTagTouchMove, { passive: false });
+      document.addEventListener('touchend',  onTagTouchEnd,  { once: true });
+    }
+
+    function onTagTouchMove(e) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      tagTouchSrcEl.style.visibility = 'hidden';
+      const below = document.elementFromPoint(touch.clientX, touch.clientY);
+      tagTouchSrcEl.style.visibility = '';
+      document.querySelectorAll('#tagList .folder-list-item').forEach(el => el.classList.remove('drag-over'));
+      const target = below?.closest('#tagList .folder-list-item');
+      if (target && target !== tagTouchSrcEl) target.classList.add('drag-over');
+    }
+
+    function onTagTouchEnd() {
+      document.removeEventListener('touchmove', onTagTouchMove);
+      if (tagTouchSrcEl) tagTouchSrcEl.style.opacity = '';
+      const target = document.querySelector('#tagList .folder-list-item.drag-over');
+      if (target) {
+        target.classList.remove('drag-over');
+        tagReorder(tagTouchSrcId, parseInt(target.id.replace('ti_', '')));
+      }
+      tagTouchSrcId = null;
+      tagTouchSrcEl = null;
+    }
+
     // ── 내가 정한 순서 ───────────────────────────────
     // 저장 위치: character_custom_order — 조회는 get_my_character_order, 쓰기는 save_my_character_order RPC
     // 전용(supabase/character_custom_order_1023.sql). 조회 RPC 는 지금도 유효한 행만(저장 이후 양도·외부 소유
@@ -1509,7 +2051,7 @@
     function orderEditLockReason() {
       const q       = document.getElementById('filterInput').value.trim();
       const species = document.getElementById('speciesFilter').value;
-      return (q || species || activeFolder !== 'all')
+      return (q || species || activeFolder !== 'all' || activeTag !== null)
         ? '검색·종족 필터를 지우고 폴더를 "전체"로 바꾸면 순서를 편집할 수 있어요.'
         : '';
     }

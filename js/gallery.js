@@ -828,7 +828,7 @@ function openGalleryLinkModal(post) {
   ov.innerHTML = `<div class="rs-pop-card gl-link-card" role="dialog" aria-modal="true" aria-labelledby="glLinkTitle">
     <div class="rs-pop-head">
       <p class="rs-pop-title" id="glLinkTitle">내 개체 갤러리에 담기</p>
-      <p class="rs-pop-desc">이 글에 연결된 내 개체 1체를 고르고, 그 개체 갤러리에 담을 그림을 골라주세요.
+      <p class="rs-pop-desc gl-link-desc">이 글에 연결된 내 개체 1체를 고르고, 그 개체 갤러리에 담을 그림을 골라주세요.
 파일을 새로 올리지 않고 이 게시물의 원본 그림을 연결해요. 원본이 삭제되면 갤러리에서도 함께 사라져요.</p>
     </div>
     <div class="rs-pop-body gl-link-body"><p class="gl-sub gl-muted">불러오는 중…</p></div>
@@ -915,8 +915,16 @@ function openGalleryLinkModal(post) {
     if (error) { body.innerHTML = `<p class="gl-sub" style="color:#b91c1c;">${glEsc(glLinkError(error, '불러오지 못했어요.'))}</p>`; return; }
     st.images = data.images || [];
     if (!st.images.length) { body.innerHTML = '<p class="gl-sub">이 게시물에는 담을 수 있는 그림이 없어요.</p>'; return; }
-    const related = data.related_mine || [];
+    // 개체 ID 기준 중복 제거(서버도 GROUP BY 하지만 화면에서 한 번 더 보장)
+    const seenIds = new Set();
+    const related = (data.related_mine || []).filter(c => {
+      const k = c && c.id != null ? String(c.id) : '';
+      if (!k || seenIds.has(k)) return false;
+      seenIds.add(k);
+      return true;
+    });
     if (!related.length) { body.innerHTML = '<p class="gl-sub">이 글에 연결된 내 개체가 없어요.</p>'; return; }
+    if (related.length >= 2) { initMulti(related); return; }   // 담을 수 있는 개체가 둘 이상 → 여러 개체 선택(1205)
     body.innerHTML = `
       <div class="gl-link-related">
         <p class="form-label" style="margin-bottom:6px;">담을 개체 <span class="gl-muted">이 글에 연결된 내 개체만 고를 수 있어요</span></p>
@@ -941,7 +949,198 @@ function openGalleryLinkModal(post) {
     if (related.length === 1) loadFor(related[0]);   // 고를 수 있는 개체가 1체면 바로 선택
   }
 
+  // ── 여러 개체에 담기 (2026-12-05) ──
+  //   관련 개체 중 내 개체가 둘 이상일 때. 개체는 체크박스로 여러 체 고르고(처음엔 아무것도 선택 안 함),
+  //   그림은 기존처럼 고른다. 저장은 기존 단건 RPC gallery_link_images 를 개체마다 한 번씩 순서대로 호출 —
+  //   서버가 개체마다 현재 소유주·글 연결 여부를 다시 확인하고, (개체, 그림) 유니크 + ON CONFLICT DO NOTHING 으로
+  //   같은 개체에는 한 번만 담긴다. 일부 실패하면 성공/실패를 나눠 보여주고 실패한 개체만 다시 담을 수 있다.
+  const M = { rows: [], sel: new Set(), failed: new Set() };
+  const rowKey = r => String(r.c.id);
+  const rowFull = r => st.images.length > 0 && st.images.every(i => r.linked.has(Number(i.id)));
+  const rowSelectable = r => !r.loadErr && !rowFull(r);
+  // 그림 담김 표시 기준 = 고른 개체 전부(고른 개체가 없으면 담을 수 있는 개체 전부)에 이미 담긴 그림
+  function multiTargets() {
+    const picked = M.rows.filter(r => M.sel.has(rowKey(r)) && rowSelectable(r));
+    return picked.length ? picked : M.rows.filter(rowSelectable);
+  }
+  function imgLinkedForAll(id) {
+    const t = multiTargets();
+    return t.length > 0 && t.every(r => r.linked.has(Number(id)));
+  }
+
+  function updateSaveMulti() {
+    const n = M.rows.filter(r => M.sel.has(rowKey(r)) && rowSelectable(r)).length;
+    const retry = n > 0 && M.failed.size > 0 && n === M.failed.size && [...M.failed].every(k => M.sel.has(k));
+    const anySelectable = M.rows.some(rowSelectable);
+    saveBtn.classList.toggle('gl-hidden', !anySelectable && !st.busy);
+    saveBtn.disabled = st.busy || n === 0 || st.picked.size === 0;
+    saveBtn.textContent = st.busy ? '담는 중…' : (retry ? `실패한 ${n}개체 다시 담기` : `선택한 ${n}개체에 담기`);
+  }
+
+  function renderMulti() {
+    const list = body.querySelector('.gl-link-picks');
+    const allBtn = body.querySelector('[data-act="all"]');
+    const box = body.querySelector('.gl-link-images');
+    if (!list || !box) return;
+    // 이미 담김·확인 실패가 된 개체는 선택에서 뺀다
+    M.rows.forEach(r => { if (!rowSelectable(r)) M.sel.delete(rowKey(r)); });
+    list.innerHTML = M.rows.map(r => {
+      const k = rowKey(r), full = rowFull(r), on = M.sel.has(k), failed = M.failed.has(k);
+      const dis = st.busy || !rowSelectable(r);
+      const state = r.loadErr ? '상태 확인 실패'
+        : full ? '이미 담김'
+        : failed ? '담기 실패'
+        : (r.linked.size ? `${st.images.filter(i => r.linked.has(Number(i.id))).length}/${st.images.length}장 담김` : '');
+      return `<label class="gl-pick-row gl-link-pick${on ? ' is-selected' : ''}${full ? ' is-linked' : ''}${failed && !full ? ' is-failed' : ''}${dis ? ' is-disabled' : ''}">
+        ${glCharThumbHtml(r.c)}
+        <span class="gl-char-info">
+          <span class="gl-char-name">${glEsc(glCharName(r.c))}</span>
+          <span class="gl-char-line">${glEsc(r.c.species_name || '')}</span>
+        </span>
+        ${state ? `<span class="gl-pick-state">${glEsc(state)}</span>` : ''}
+        <input type="checkbox" data-pick="${glEsc(k)}" aria-label="${glEsc(glCharName(r.c))} 선택"${on ? ' checked' : ''}${dis ? ' disabled' : ''}>
+      </label>`;
+    }).join('');
+
+    const selectable = M.rows.filter(rowSelectable);
+    const allOn = selectable.length > 0 && selectable.every(r => M.sel.has(rowKey(r)));
+    if (allBtn) {
+      allBtn.textContent = allOn ? '전체 해제' : '전체 선택';
+      allBtn.disabled = st.busy || !selectable.length;
+    }
+
+    if (!selectable.length) {
+      st.picked.clear();
+      const anyErr = M.rows.some(r => r.loadErr);
+      box.innerHTML = anyErr
+        ? '<p class="gl-sub">담을 수 있는 개체가 없어요. 담김 상태를 확인하지 못한 개체는 닫고 다시 열어 주세요.</p>'
+        : '<p class="gl-sub">이 게시물의 그림이 연결된 내 개체 갤러리에 모두 담겨 있어요.</p>';
+      updateSaveMulti();
+      return;
+    }
+    // 고른 개체 전부에 이미 담긴 그림은 선택에서 뺀다
+    [...st.picked].forEach(id => { if (imgLinkedForAll(id)) st.picked.delete(id); });
+    const nSel = M.rows.filter(r => M.sel.has(rowKey(r)) && rowSelectable(r)).length;
+    box.innerHTML = `
+      <p class="form-label" style="margin-bottom:6px;">담을 그림 <span class="gl-muted">${st.images.length > 1 ? '여러 장 고를 수 있어요' : ''}</span></p>
+      ${nSel && !st.picked.size ? '<p class="gl-sub" style="margin-bottom:8px;">담을 그림을 골라주세요.</p>' : ''}
+      <div class="gl-link-grid">${st.images.map(img => {
+        const linked = imgLinkedForAll(img.id);
+        const on = st.picked.has(Number(img.id));
+        return `<button type="button" class="gl-link-tile${linked ? ' is-linked' : ''}${on ? ' is-picked' : ''}" data-img="${glEsc(img.id)}"
+                  ${linked || st.busy ? `disabled aria-disabled="true"` : `aria-pressed="${on}"`}>
+          <img src="${glEsc(glImgUrl(img.thumb_path || img.path))}" alt="" loading="lazy" decoding="async">
+          <span class="gl-link-state">${linked ? '담김' : (on ? '✓ 선택됨' : '선택')}</span>
+        </button>`;
+      }).join('')}</div>`;
+    updateSaveMulti();
+  }
+
+  // 한 개체의 서버 담김 상태(이 게시물 그림 기준) — 실패 시 null
+  async function fetchLinked(charId) {
+    let r;
+    try { r = await sb.rpc('gallery_link_state', { p_post_id: post.id, p_character_id: charId }); } catch (e) { r = { error: e }; }
+    if (!r || r.error || !r.data) return null;
+    return { linked: new Set((r.data.images || []).filter(i => i.linked).map(i => Number(i.id))), character: r.data.character || null };
+  }
+
+  async function initMulti(related) {
+    st.multi = true;
+    const desc = ov.querySelector('.gl-link-desc');
+    if (desc) desc.textContent = '이 글에 연결된 내 개체를 골라주세요. 여러 개체를 고르면 개체마다 같은 그림이 각각 담겨요.\n'
+      + '파일을 새로 올리지 않고 이 게시물의 원본 그림을 연결해요. 원본이 삭제되면 갤러리에서도 함께 사라져요.';
+    body.innerHTML = '<p class="gl-sub gl-muted">개체별 담김 상태를 확인하는 중…</p>';
+    const states = await Promise.all(related.map(c => fetchLinked(c.id)));
+    M.rows = related.map((c, i) => ({
+      c: (states[i] && states[i].character) || c,
+      linked: states[i] ? states[i].linked : new Set(),
+      loadErr: !states[i],
+    }));
+    body.innerHTML = `
+      <div class="gl-link-related">
+        <div class="gl-link-multi-head">
+          <p class="form-label" style="margin:0;">담을 개체 <span class="gl-muted">이 글에 연결된 내 개체만 고를 수 있어요</span></p>
+          <button type="button" class="gl-link-all" data-act="all">전체 선택</button>
+        </div>
+        <div class="gl-link-picks"></div>
+      </div>
+      <div class="gl-link-images" style="margin-top:14px;"></div>
+      <p class="gl-link-msg gl-sub" role="status" aria-live="polite"></p>`;
+    if (st.images.length === 1) st.picked.add(Number(st.images[0].id));   // 그림이 1장이면 미리 선택(기존과 같음)
+
+    body.querySelector('.gl-link-picks').addEventListener('change', e => {
+      const cb = e.target.closest('input[data-pick]');
+      if (!cb) return;
+      if (st.busy) { cb.checked = M.sel.has(cb.dataset.pick); return; }
+      if (cb.checked) M.sel.add(cb.dataset.pick); else M.sel.delete(cb.dataset.pick);
+      renderMulti();
+    });
+    body.querySelector('[data-act="all"]').addEventListener('click', () => {
+      if (st.busy) return;
+      const selectable = M.rows.filter(rowSelectable);
+      const allOn = selectable.length > 0 && selectable.every(r => M.sel.has(rowKey(r)));
+      if (allOn) selectable.forEach(r => M.sel.delete(rowKey(r)));
+      else selectable.forEach(r => M.sel.add(rowKey(r)));
+      renderMulti();
+    });
+    body.addEventListener('click', e => {
+      const t = e.target.closest('.gl-link-tile');
+      if (!t || t.disabled || st.busy) return;
+      const id = Number(t.dataset.img);
+      if (st.picked.has(id)) st.picked.delete(id); else st.picked.add(id);
+      renderMulti();
+    });
+    renderMulti();
+  }
+
+  async function saveMulti() {
+    const targets = M.rows.filter(r => M.sel.has(rowKey(r)) && rowSelectable(r));
+    if (st.busy || !targets.length || !st.picked.size) return;
+    st.busy = true;                 // 연속 클릭 방지 — 첫 await 전에 잠근다
+    const picked = [...st.picked];
+    const msg = body.querySelector('.gl-link-msg');
+    msg.textContent = '';
+    renderMulti();
+    const done = [], failed = [];
+    for (const r of targets) {
+      const ids = picked.filter(id => !r.linked.has(id));
+      if (!ids.length) { done.push(r); continue; }   // 이 개체엔 고른 그림이 이미 모두 담김
+      let res;
+      try {
+        res = await sb.rpc('gallery_link_images', { p_post_id: post.id, p_character_id: r.c.id, p_image_ids: ids });
+      } catch (e) { res = { error: e }; }
+      const { data, error } = res || {};
+      if (!error && data && typeof data.added === 'number' && Array.isArray(data.linked_image_ids)) {
+        data.linked_image_ids.forEach(x => r.linked.add(Number(x)));
+        done.push(r);
+        continue;
+      }
+      // 실패·응답 불명 — 응답만 유실됐을 수 있으니 서버 상태를 다시 읽어 실제로 담겼는지 판정
+      const now = await fetchLinked(r.c.id);
+      if (now) r.linked = now.linked;
+      if (now && ids.every(id => r.linked.has(id))) { done.push(r); continue; }
+      failed.push({ r, why: error ? glLinkError(error, '담지 못했어요.') : '담기 결과를 확인하지 못했어요.' });
+    }
+    st.busy = false;
+    M.failed = new Set(failed.map(f => rowKey(f.r)));
+    M.sel = new Set(M.failed);      // 남은 선택 = 실패한 개체만 → 버튼이 '실패한 N개체 다시 담기'
+    if (!failed.length) st.picked.clear();
+    renderMulti();
+
+    const names = list => list.map(r => `<a href="character.html?id=${encodeURIComponent(r.c.id)}#gallerySectionWrap" style="color:var(--sky-deep);font-weight:700;">${glEsc(glCharName(r.c))}</a>`).join(', ');
+    if (!failed.length) {
+      msg.style.color = '';
+      msg.innerHTML = `${names(done)} 갤러리에 담았어요.`;
+      return;
+    }
+    msg.style.color = '#b91c1c';
+    msg.innerHTML = (done.length ? `<span style="color:var(--text);">담기 완료: ${names(done)}</span><br>` : '')
+      + `담지 못한 개체: ${failed.map(f => `${glEsc(glCharName(f.r.c))} (${glEsc(f.why)})`).join(', ')}<br>`
+      + '아래 버튼으로 실패한 개체만 다시 담을 수 있어요.';
+  }
+
   saveBtn.addEventListener('click', async () => {
+    if (st.multi) { saveMulti(); return; }
     if (st.busy || !st.char || !st.picked.size) return;
     st.busy = true; updateSave();
     const msg = body.querySelector('.gl-link-msg');

@@ -54,16 +54,16 @@
 
           <div id="emptyState" class="empty-state-wrap" style="display:none;">
             <div class="empty-state-icon">📁</div>
-            <p class="empty-state-title">폴더가 비어 있어요</p>
-            <p class="empty-state-desc">아직 이 폴더에 담긴 개체가 없어요.</p>
+            <p class="empty-state-title"><span class="js-kind">폴더</span>가 비어 있어요</p>
+            <p class="empty-state-desc">아직 이 <span class="js-kind">폴더</span>에 담긴 개체가 없어요.</p>
           </div>
         </div>
 
         <!-- 잘못된 링크 / 없는 폴더 / 공유 중지 / 삭제된 폴더 — 모두 같은 화면 -->
         <div id="notFound" class="empty-state-wrap" style="display:none;">
           <div class="empty-state-icon">🔒</div>
-          <p class="empty-state-title">공유 중인 폴더를 찾을 수 없습니다</p>
-          <p class="empty-state-desc">링크가 잘못되었거나 공유가 중지된 폴더예요.</p>
+          <p class="empty-state-title">공유 중인 <span class="js-kind">폴더</span>를 찾을 수 없습니다</p>
+          <p class="empty-state-desc">링크가 잘못되었거나 공유가 중지된 <span class="js-kind">폴더</span>예요.</p>
         </div>
 
       </section>
@@ -71,7 +71,7 @@
   </div>
 
   <footer class="footer">
-    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.7</span></p>
+    <p class="footer-links"><span>© 2026 종족연구소</span><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="credits.html">운영진</a><a href="mailto:contact@thespecieslab.com">문의</a><a href="https://x.com/thespecieslab" target="_blank" rel="noopener">X</a><span>ver.3.1.8</span></p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -125,11 +125,17 @@
     }
 
     async function initPage() {
-      const shareId = (new URLSearchParams(window.location.search).get('id') || '').trim();
+      // ?id= 공유 폴더 / ?tag= 공유 태그(2026-12-05) — 같은 읽기 전용 화면, 이름·문구만 다르다
+      const params = new URLSearchParams(window.location.search);
+      const isTag  = !params.has('id') && params.has('tag');
+      const kind   = isTag ? '태그' : '폴더';
+      document.querySelectorAll('.js-kind').forEach(el => { el.textContent = kind; });
+      if (isTag) document.title = '공유 태그 — 종족연구소';
+      const shareId = (params.get(isTag ? 'tag' : 'id') || '').trim();
       if (!SHARE_ID_RE.test(shareId)) { showNotFound(); return; }
 
-      // 없는 share_id / 비공개 / 삭제된 폴더 모두 RPC 가 null 을 준다 → 같은 화면
-      const { data, error } = await sb.rpc('get_shared_character_folder', { p_share_id: shareId });
+      // 없는 share_id / 비공개 / 삭제된 폴더·태그 모두 RPC 가 null 을 준다 → 같은 화면
+      const { data, error } = await sb.rpc(isTag ? 'get_shared_character_tag' : 'get_shared_character_folder', { p_share_id: shareId });
       if (error || !data) {
         if (error) console.error('[shared-character-folder] 조회 실패:', error);
         showNotFound();
@@ -137,11 +143,12 @@
       }
 
       const chars = Array.isArray(data.characters) ? data.characters : [];
-      document.title = `${data.folder_name} — 공유 폴더 — 종족연구소`;
-      document.getElementById('folderTitle').textContent = data.folder_name || '';
+      const title = isTag ? (data.tag_name ? `#${data.tag_name}` : '') : (data.folder_name || '');
+      document.title = `${title} — 공유 ${kind} — 종족연구소`;
+      document.getElementById('folderTitle').textContent = title;
       document.getElementById('folderOwner').innerHTML = data.owner_nickname
-        ? `<strong>${escapeHtml(data.owner_nickname)}</strong> 님이 공유한 폴더`
-        : '공유된 폴더';
+        ? `<strong>${escapeHtml(data.owner_nickname)}</strong> 님이 공유한 ${kind}`
+        : `공유된 ${kind}`;
       document.getElementById('charCount').textContent = chars.length;
 
       document.getElementById('pageLoading').style.display = 'none';

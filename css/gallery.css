@@ -741,6 +741,21 @@ a.rt-my-title:hover { color: var(--sky-deep); }
 }
 .gl-link-tile.is-picked .gl-link-state { background: var(--sky-deep); }
 .gl-link-tile.is-linked .gl-link-state { background: #16a34a; }
+/* 여러 개체에 담기 (1205) — 행 모양은 .gl-pick-row 재사용 */
+.gl-link-multi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.gl-link-all { flex-shrink: 0; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); color: var(--text); font-size: 12px; font-family: inherit; cursor: pointer; }
+.gl-link-all:disabled { opacity: .5; cursor: default; }
+.gl-link-picks { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+.gl-link-pick { position: relative; }
+.gl-link-pick input[type="checkbox"] { flex-shrink: 0; width: 20px; height: 20px; margin: 0 4px; accent-color: var(--sky-deep); cursor: pointer; }
+.gl-link-pick.is-disabled { cursor: default; }
+.gl-link-pick.is-disabled input[type="checkbox"] { cursor: default; }
+.gl-link-pick.is-disabled:hover { border-color: var(--border); }
+.gl-link-pick.is-linked { background: #f8fafc; }
+.gl-link-pick.is-linked .gl-char-thumb { opacity: .55; }
+.gl-link-pick.is-linked .gl-pick-state { color: #16a34a; }
+.gl-link-pick.is-failed { border-color: #fca5a5; }
+.gl-link-pick.is-failed .gl-pick-state { color: #b91c1c; }
 .gl-link-msg { margin-top: 10px; line-height: 1.6; word-break: keep-all; }
 .gl-link-msg:empty { display: none; }
 .gl-link-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 4px 0 8px; line-height: 1.6; }

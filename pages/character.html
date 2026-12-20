@@ -2873,9 +2873,11 @@
 
             ${environments.length ? `
             <div class="char-info-divider"></div>
-            <section class="char-info-row" style="flex-direction:column; gap:4px; line-height:1.5;">
+            <section class="char-info-row">
               <span class="char-info-label">배양환경</span>
-              ${environments.map(name => `<span class="char-info-value" style="max-width:100%; text-align:left; overflow-wrap:anywhere;">${escapeHtml(name)}</span>`).join('')}
+              <div class="char-info-value" style="display:grid; gap:4px; min-width:0; overflow-wrap:anywhere;">
+                ${environments.map(name => `<span>${escapeHtml(name)}</span>`).join('')}
+              </div>
             </section>` : ''}
 
             ${(() => {

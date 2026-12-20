@@ -58,6 +58,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -77,16 +78,19 @@
 
     async function loadPage(page) {
       document.getElementById('loadState').classList.remove('gl-hidden');
-      const { data, error } = await sb.rpc('gallery_list_posts', {
-        p_board: 'free', p_week_id: null, p_limit: PER, p_offset: (page - 1) * PER,
-      });
+      // 사용자 차단: 차단한 연구원의 글을 뺀 뒤 정확히 나눈다(glUbLoadPage)
+      const res = await glUbLoadPage((limit, offset) => sb.rpc('gallery_list_posts', {
+        p_board: 'free', p_week_id: null, p_limit: limit, p_offset: offset,
+      }), page, PER);
+      const { data, error } = res;
       document.getElementById('loadState').classList.add('gl-hidden');
+      if (res.ubFailed) { UserBlock.renderLoadError(document.getElementById('postGrid'), () => loadPage(page)); return; }
       if (error) {
         document.getElementById('postGrid').innerHTML = `<p class="gl-empty">${glEsc(glRpcError(error, '목록을 불러오지 못했어요.'))}</p>`;
         return;
       }
       const total = data?.total || 0;
-      const items = data?.items || [];
+      const items = glUbFilterPosts(data?.items || []);
       document.getElementById('postCount').textContent = total ? `총 ${total}개` : '';
       document.getElementById('emptyState').classList.toggle('gl-hidden', total > 0);
       document.getElementById('postGrid').innerHTML = items.map(p => glPostCardHtml(p, 'free')).join('');
@@ -103,6 +107,7 @@
 
     (async () => {
       const user = await getUser();
+      if (window.UserBlock) await UserBlock.ready();   // 목록을 그리기 전에 차단 목록 준비(순간 노출 방지)
       if (!user) document.getElementById('writeBtn').href = 'login.html';
       loadPage(currentPage());
     })();

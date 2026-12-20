@@ -344,14 +344,18 @@ async function dmSearchUsers(q) {
   // js/search.js의 searchUsers()가 쓰는 것과 동일한 search_users RPC를 직접 호출한다
   // (search.js는 이 파일이 로드되는 모든 페이지에는 없어서, 새로 의존시키는 대신
   // 이미 로그인 화면 어디서나 쓸 수 있는 sb.rpc를 그대로 사용 — RPC 자체는 공용)
-  const [user, { data, error }] = await Promise.all([
+  const [user, { data, error }, ub] = await Promise.all([
     getUser(),
     sb.rpc('search_users', { p_query: query, p_limit: 30 }),
+    window.UserBlock ? UserBlock.ready() : null,
   ]);
   if (!document.getElementById('dmSearchResults')) return;
   if (error) { console.warn('[DM] 유저 검색 실패:', error); dmRenderUserResults([]); return; }
+  // 사용자 차단(js/user-block.js): 새 대화 상대 검색(일반 검색)에서는 내가 차단한 연구원을 뺀다.
+  // 기존 대화방·DM 차단(dm_blocks)은 그대로. 차단 목록을 못 받았으면 결과 대신 안내.
+  if (ub && ub.failed) { resultsEl.innerHTML = '<p class="dm-panel-placeholder">검색 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>'; return; }
 
-  dmRenderUserResults((data || []).filter(u => u.id !== user.id));
+  dmRenderUserResults((data || []).filter(u => u.id !== user.id && !(window.UserBlock && UserBlock.isUserBlocked(u.id))));
 }
 
 function dmRenderUserResults(list) {

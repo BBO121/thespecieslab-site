@@ -95,6 +95,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
   <script src="../js/chat.js"></script>
@@ -152,9 +153,13 @@
     // 전체 개체를 미리 캐싱해 브라우저에서 필터링하는 대신, 검색어/필터가
     // 바뀔 때마다 searchCharacters()로 서버에 직접 요청한다.
     async function loadCharacters() {
+      if (window.UserBlock) await UserBlock.ready();
+      let speciesOptQ = sb.from('species').select('name, owner_user_id').neq('id', LABBER_SPECIES_ID).order('name'); // LABBER 제외 (개체기록실 전용)
+      // 사용자 차단: 차단 대상이 현재 소유한 종족은 필터 선택지에서도 뺀다(서버 판정 ub_hidden)
+      if (window.UserBlock) speciesOptQ = UserBlock.applyServerFilter(speciesOptQ);
       const [{ data: userList }, { data: speciesRows, error: speciesErr }] = await Promise.all([
         sb.rpc('get_all_users'),
-        sb.from('species').select('name').neq('id', LABBER_SPECIES_ID).order('name'), // LABBER 제외 (개체기록실 전용)
+        speciesOptQ,
       ]);
 
       if (userList) userList.forEach(u => { if (u.id && u.nickname) idToNick[u.id] = u.nickname; });
@@ -174,6 +179,17 @@
         document.querySelector('.list-page-title').textContent = `${ownerParam}의 개체`;
       }
 
+      // 사용자 차단: 내가 차단한 연구원의 개체 목록(?owner_id / ?owner)은 열지 않는다
+      //   (차단 목록을 못 받았으면 판정할 수 없으니 재시도 안내)
+      if (window.UserBlock && ownerParamId && UserBlock.myId() !== ownerParamId && UserBlock.isFailed()) {
+        UserBlock.renderLoadError(document.querySelector('main.main'));
+        return;
+      }
+      if (window.UserBlock && ownerParamId && UserBlock.isUserBlocked(ownerParamId)) {
+        UserBlock.renderAccessDenied(document.querySelector('main.main'));
+        return;
+      }
+
       const p    = new URLSearchParams(location.search);
       const urlQ = p.get('q'); const sp = p.get('species'); const sort = p.get('sort');
       if (urlQ) document.getElementById('searchInput').value  = urlQ;
@@ -184,7 +200,8 @@
       // 종족 필터 옵션 생성 (species 테이블 기준 — 개체 데이터 전체를 불러올 필요 없음)
       if (!speciesErr && speciesRows) {
         const filterEl = document.getElementById('speciesFilter');
-        speciesRows.forEach(s => {
+        // 사용자 차단: 차단 대상이 현재 소유한 종족은 필터 선택지에서도 뺀다
+        (window.UserBlock ? UserBlock.filterSpecies(speciesRows) : speciesRows).forEach(s => {
           const opt = document.createElement('option');
           opt.value = s.name;
           opt.textContent = s.name;

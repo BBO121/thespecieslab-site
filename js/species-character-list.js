@@ -139,6 +139,36 @@
     }
     if (gen !== mountGen) return null;
 
+    // 사용자 차단(js/user-block.js): 내가 차단한 연구원이 "현재 소유"한 개체는 목록에서 뺀다.
+    // 종족 관리 권한(canManage: 종족주·운영진)이면 관리가 끊기지 않도록 데이터는 남기되(_ubMasked)
+    // 일반 보기에서는 완전히 숨기고, [관리] 모드에서만 차단 필터(오버레이)를 씌워 보여준다.
+    // 종족 자체가 차단 대상이면 species.html 이 페이지 전체를 막는다.
+    // 차단 목록 조회가 실패했으면 서버 판정(ub_hidden)으로 대신 확인하고, 그것도 실패하면 목록 대신 재시도 안내.
+    if (window.UserBlock) {
+      await UserBlock.ready();
+      if (gen !== mountGen) return null;
+      if (UserBlock.isFailed()) {
+        const { hidden, error: ubErr } = await UserBlock.hiddenCharacterIds(chars.map(c => c.id));
+        if (gen !== mountGen) return null;
+        if (ubErr) {
+          if ($('charactersSection')) $('charactersSection').style.display = '';
+          if ($('characterGrid')) $('characterGrid').innerHTML = UserBlock.inlineErrorHtml();
+          return [];
+        }
+        chars.forEach(c => { if (hidden.has(String(c.id))) c.ub_hidden = true; });
+      }
+      const ctx = myCfg.canManage ? 'manage' : 'public';
+      const kept = [];
+      chars.forEach(c => {
+        const st = UserBlock.getCharacterBlockState(c, { context: ctx });
+        if (st === 'hidden') return;
+        if (st === 'masked') c._ubMasked = true;
+        kept.push(c);
+      });
+      chars.length = 0;
+      chars.push(...kept);
+    }
+
     allChars = chars || [];
     renderCategoryFilter();
     wireNameSearch();
@@ -166,7 +196,7 @@
 
     updateSortDirButton();
     renderChars();
-    if (typeof cfg.onCount === 'function') cfg.onCount(allChars.length);
+    if (typeof cfg.onCount === 'function') cfg.onCount(ubVisible().length);
 
     if ($('charactersSection')) $('charactersSection').style.display = '';
     updateCategoryClamp(); // 섹션이 보이기 전엔 줄바꿈 높이를 정확히 잴 수 없어 여기서 다시 계산
@@ -468,7 +498,7 @@
     while (true) {
       const { data: page, error } = await sb
         .from('characters')
-        .select('id, name, created_at, char_number')
+        .select('id, name, created_at, char_number, owner_user_id, species_name')
         .eq('species_name', speciesName)
         .order('created_at', { ascending: false })
         .range(from, from + pageSize - 1);
@@ -477,16 +507,30 @@
       if (page.length < pageSize) break;
       from += pageSize;
     }
+    // 사용자 차단: 이전/다음 이동에서도 공개 목록 기준(차단 대상 소유 개체 건너뜀). 실패 시 서버 판정.
+    let visible = rows;
+    if (window.UserBlock) {
+      await UserBlock.ready();
+      if (UserBlock.isFailed()) {
+        const { hidden, error: ubErr } = await UserBlock.hiddenCharacterIds(rows.map(c => c.id));
+        if (ubErr) return [];
+        rows.forEach(c => { if (hidden.has(String(c.id))) c.ub_hidden = true; });
+      }
+      visible = UserBlock.filterCharacters(rows);
+    }
     const { sortBy, dir } = getSavedSort();
-    return sortCharacters(rows, sortBy, dir);
+    return sortCharacters(visible, sortBy, dir);
   }
 
   // ── 카드 목록 렌더 ─────────────────────────────────────
+  // 사용자 차단: 일반 보기 = 차단 필터 대상(_ubMasked) 제외, [관리] 모드 = 필터 씌워 포함
+  const ubVisible = () => (manageMode ? allChars : allChars.filter(c => !c._ubMasked));
+
   function renderChars() {
     const sort = currentSortBy();
     const dir = currentSortDir();
     const idToNick = (cfg && cfg.idToNick) || {};
-    let list = [...allChars];
+    let list = [...ubVisible()];
 
     if (activeCategory !== null) {
       list = list.filter(c => (c.char_categories || []).some(cat => cat.label === activeCategory));
@@ -503,7 +547,7 @@
 
     // 결과 수 줄이 있으면 뱃지는 종족 전체 개체 수, 없으면(개체기록실) 기존대로 표시 개수.
     const hasResultLine = !!$('charResultCount');
-    if ($('charCount')) $('charCount').textContent = hasResultLine ? allChars.length : list.length;
+    if ($('charCount')) $('charCount').textContent = hasResultLine ? ubVisible().length : list.length;
     renderResultCount(list.length);
 
     const grid = $('characterGrid');
@@ -524,12 +568,14 @@
         <a href="${manageMode ? 'javascript:void(0)' : `character.html?id=${encodeURIComponent(c.id)}`}" class="character-card"
           style="${manageMode ? 'cursor:default;' : ''}"
           onclick="${manageMode ? `toggleCheck('${escText(c.id)}'); return false;` : ''}">
+          ${c._ubMasked && window.UserBlock ? '<div class="ub-mask-wrap">' : ''}
           ${c.is_sensitive && characterHasVisibleRealImage(c) ? `
           <div class="vc-sensitive-wrap" style="position:relative; overflow:hidden; border-radius:var(--radius);">
             <div class="character-img blurred" style="background-image:url('${cssUrl(c.thumbnail_url || c.image_url)}'); background-size:cover; background-position:center;"></div>
             <div class="sensitive-overlay" onclick="revealSensitive(this,event)"><div class="sensitive-overlay-inner"><svg width="28" height="26" viewBox="0 0 28 26" fill="none"><path d="M14 2L26 24H2L14 2Z" stroke="#b91c1c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="9" x2="14" y2="16" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="20" r="1.2" fill="#b91c1c"/></svg><span class="sensitive-overlay-title">민감한 요소</span>${c.sensitive_note ? '<span class="sensitive-overlay-note">' + escText(c.sensitive_note) + '</span>' : ''}<span class="sensitive-overlay-hint">누르면 이미지가 보여요</span></div></div>
           </div>` : `
           <div class="character-img" style="background-image:url('${cssUrl(resolveCharacterImage(c))}'); background-size:cover; background-position:center;"></div>`}
+          ${c._ubMasked && window.UserBlock ? UserBlock.maskOverlayHtml(null, 'character') + '</div>' : ''}
           <div class="character-info">
             <p class="character-name">${escText(cfg.labberDisplay ? charDisplayName(c) : c.name)}</p>
             <p class="character-species">${escText(cfg.labberDisplay ? (c.char_number ? `#${c.char_number}` : '') : (c.species_name || ''))}</p>
@@ -614,7 +660,7 @@
       $('manageBtn').style.color = 'var(--text-sub)';
     }
     renderChars();
-    if (cfg && typeof cfg.onCount === 'function') cfg.onCount(allChars.length);
+    if (cfg && typeof cfg.onCount === 'function') cfg.onCount(ubVisible().length);
   }
 
   function revealSensitive(overlayEl, e) {

@@ -45,6 +45,8 @@ async function initPage() {
 
     // 이메일 인증 섹션은 다른 설정 로딩을 막지 않도록 별도로(await 없이) 초기화
     initEmailVerification(user);
+    // 차단 관리도 다른 설정 로딩을 막지 않도록 별도로 초기화
+    loadBlockList();
 
     document.getElementById('pageLoading').style.display = 'none';
     document.getElementById('pageContent').style.display = 'block';
@@ -61,6 +63,60 @@ async function initPage() {
     console.error('[settings] initPage 오류:', e);
     document.getElementById('pageLoading').textContent = '불러오기 실패. 새로고침 해주세요.';
   }
+}
+
+// ── 차단 관리 (js/user-block.js) ──────────────────────────────
+// 차단 해제에 필요한 최소 정보(프로필 이미지·닉네임·차단 날짜)만 보여주고, 프로필 상세로는 이동하지 않는다.
+// 조회 실패는 "차단한 사용자 없음"으로 위장하지 않고 다시 시도 버튼을 보여준다.
+async function loadBlockList() {
+  const listEl  = document.getElementById('blockList');
+  const countEl = document.getElementById('blockCount');
+  if (!listEl || !window.UserBlock) return;
+  UserBlock.ensureStyle();
+  listEl.innerHTML = '<p class="ub-empty">불러오는 중...</p>';
+
+  const { data, error } = await UserBlock.listBlocks();
+  if (error) {
+    console.warn('[settings] 차단 목록 조회 실패:', error);
+    countEl.textContent = '-';
+    listEl.innerHTML = '<p class="ub-empty" role="alert">차단 목록을 불러오지 못했어요. <button type="button" class="ub-row-btn" onclick="loadBlockList()">다시 시도</button></p>';
+    return;
+  }
+  countEl.textContent = String(data.length);
+  if (!data.length) { listEl.innerHTML = '<p class="ub-empty">차단한 사용자가 없습니다.</p>'; return; }
+
+  const ids = data.map(r => r.blocked_id);
+  // 닉네임은 회원 해석 RPC(resolve_users_by_ids), 프로필 이미지는 공개 user_profiles — 둘 다 차단 수만큼 한 번에 조회
+  const [users, { data: profiles }] = await Promise.all([
+    typeof resolveUsersByIds === 'function' ? resolveUsersByIds(ids) : Promise.resolve([]),
+    sb.from('user_profiles').select('user_id, nickname, avatar_url').in('user_id', ids),
+  ]);
+  const nickMap = new Map((users || []).map(u => [u.id, u.nickname]));
+  const profMap = new Map((profiles || []).map(p => [p.user_id, p]));
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+
+  listEl.innerHTML = data.map(r => {
+    const nick   = nickMap.get(r.blocked_id) || profMap.get(r.blocked_id)?.nickname || '(알 수 없는 연구원)';
+    const avatar = safeUrl(profMap.get(r.blocked_id)?.avatar_url || '');
+    const date   = r.created_at ? new Date(r.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').replace(/\.$/, '') : '';
+    return `
+      <div class="ub-row" data-uid="${esc(r.blocked_id)}">
+        <div class="ub-avatar"${avatar ? ` style="background-image:url('${esc(avatar)}')"` : ''}></div>
+        <div class="ub-row-text">
+          <span class="ub-row-name">${esc(nick)}</span>
+          <span class="ub-row-date">${esc(date)} 차단</span>
+        </div>
+        <button type="button" class="ub-row-btn" data-nick="${esc(nick)}">차단 해제</button>
+      </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.ub-row-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const uid = btn.closest('.ub-row').dataset.uid;
+      UserBlock.openUnblockModal({ userId: uid, nickname: btn.dataset.nick, onDone: () => loadBlockList() });
+    });
+  });
 }
 
 // 이메일 인증 요청 시 필수 정책 동의(이용약관 + 개인정보 수집·이용) UI 상태.

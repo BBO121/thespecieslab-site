@@ -616,6 +616,7 @@
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -1201,9 +1202,12 @@
       items.forEach(it => { it.post_sensitive = missingFn ? false : !off.has(Number(it.post_id)); });
     }
     function applyLinkedGallery(r) {
-      _galleryLinked       = r?.data ? r.data.items : [];
+      // 사용자 차단: 내가 차단한 연구원이 쓴 게시물에서 담긴 그림은 빼고 보여준다(연결 데이터는 그대로)
+      //   차단 목록을 못 받았으면 작성자 판정을 할 수 없으니 목록 대신 오류 안내(기존 오류 표시 재사용)
+      const ubFailed = !!(window.UserBlock && UserBlock.isFailed() && r?.data?.items?.length);
+      _galleryLinked       = r?.data && !ubFailed ? (window.UserBlock ? UserBlock.filterUsers(r.data.items, 'author_id') : r.data.items) : [];
       _galleryLinkedManage = r?.data?.can_manage === true;
-      _galleryLinkedError  = r?.error ? '게시물에서 담은 그림을 불러오지 못했어요.' : '';
+      _galleryLinkedError  = (r?.error || ubFailed) ? '게시물에서 담은 그림을 불러오지 못했어요.' : '';
     }
 
     function renderGalleryLinkedHtml() {
@@ -2443,6 +2447,23 @@
         return;
       }
 
+      // 사용자 차단: 현재 소유자 또는 소속 종족의 현재 소유자가 내가 차단한 연구원이면 그리기 전에 막는다.
+      // 내 소유 개체(차단 대상 종족 소속)는 막지 않고 화면 전체에 차단 필터 → [표시하기]로 확인·수정·관리.
+      //   목록에서 방금 [표시하기]를 누르고 들어온 경우(1회용 토큰)만 필터 생략. 새로고침·직접 진입은 다시 필터.
+      // 차단 목록 조회가 실패했으면 서버 판정(ub_hidden)으로 확인, 그것도 실패하면 재시도 안내(내 개체는 필터로 대신).
+      if (window.UserBlock) {
+        await UserBlock.ready();
+        const mine = !!(user && c.owner_user_id === user.id);
+        let ubHide = UserBlock.isCharacterBlocked(c), ubErr = null;
+        if (UserBlock.isSpeciesFailed()) ({ hidden: ubHide, error: ubErr } = await UserBlock.checkHidden('characters', c.id));
+        if (!mine && ubErr) { UserBlock.renderLoadError(document.getElementById('charContent')); return; }
+        if (!mine && ubHide) {
+          UserBlock.renderAccessDenied(document.getElementById('charContent'));
+          return;
+        }
+        if (mine && (ubHide || ubErr) && !UserBlock.consumeReveal(c.id)) UserBlock.maskDetail(document.getElementById('charContent'));
+      }
+
       loadAdSense();
 
       const siteNicks = new Set((siteUserData || []).map(u => u.nickname).filter(Boolean));
@@ -2578,9 +2599,21 @@
         .flatMap(s => (s.relations || []).map(r => r.char_id))
         .filter(Boolean);
       if (allRelIds.length) {
-        const { data: relChars } = await sb.from('characters').select('id, name, image_url, thumbnail_url, default_image_index, species_name').in('id', allRelIds);
+        const { data: relChars } = await sb.from('characters').select('id, name, image_url, thumbnail_url, default_image_index, species_name, owner_user_id').in('id', allRelIds);
         (relChars || []).forEach(rc => { relationCharsMap[rc.id] = rc; });
       }
+      // 사용자 차단: 관계 상대 개체가 차단 대상(현재 소유자·소속 종족 소유자)이면 그 관계 카드만 숨긴다(데이터는 그대로).
+      //   차단 목록 조회가 실패했으면 서버 판정(ub_hidden)으로, 그것도 실패하면 관계 카드를 전부 숨긴다(재시도는 새로고침).
+      let _ubSrvHidden = null;
+      if (window.UserBlock && UserBlock.isSpeciesFailed() && Object.keys(relationCharsMap).length) {
+        const r = await UserBlock.hiddenCharacterIds(Object.keys(relationCharsMap));
+        _ubSrvHidden = r.error ? new Set(Object.keys(relationCharsMap).map(String)) : r.hidden;
+      }
+      const _ubRelHidden = new Set(Object.values(relationCharsMap)
+        .filter(rc => window.UserBlock && !(user && rc.owner_user_id === user.id)
+          && (_ubSrvHidden ? _ubSrvHidden.has(String(rc.id)) : UserBlock.isCharacterBlocked(rc)))
+        .map(rc => String(rc.id)));
+      const _ubRels = s => (s.relations || []).filter(r => !_ubRelHidden.has(String(r.char_id)));
 
       const isMainGif        = /\.gif(\?|$)/i.test(c.image_url || '');
       const showingRealMain  = characterHasVisibleRealImage(c, { thumb: false }); // 연구소 기본 이미지로 대체 중이면 원본/워터마크 토글이 의미 없음
@@ -2905,8 +2938,8 @@
                   const makeAvatar = (imgUrl, name) => imgUrl
                     ? `<img src="${imgUrl}" class="relation-avatar" alt="${name}">`
                     : `<div class="relation-avatar-placeholder">${(name||'?')[0]}</div>`;
-                  inner = (s.relations || []).length
-                    ? s.relations.map(r => {
+                  inner = _ubRels(s).length
+                    ? _ubRels(s).map(r => {
                         const rc = relationCharsMap[r.char_id] || {};
                         return `
                         <div class="relation-card">

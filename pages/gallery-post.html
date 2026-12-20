@@ -75,6 +75,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -95,6 +96,13 @@
         : [{ data: null }, new Map()];
       document.getElementById('pageLoading').style.display = 'none';
       if (error || !p) { document.getElementById('notFound').classList.remove('gl-hidden'); return; }
+      // 사용자 차단: 내가 차단한 연구원의 글은 제목·이미지를 그리기 전에 막는다
+      //   차단 목록을 못 받았으면(내 글이 아니면) 그리지 않고 재시도 안내
+      if (window.UserBlock) {
+        await UserBlock.ready();
+        if (UserBlock.isFailed() && p.user_id !== UserBlock.myId()) { UserBlock.renderLoadError(document.querySelector('main.main') || document.getElementById('notFound')); return; }
+        if (UserBlock.isUserBlocked(p.user_id)) { UserBlock.renderAccessDenied(document.querySelector('main.main') || document.getElementById('notFound')); return; }
+      }
 
       const board = GALLERY_BOARDS[p.board] || GALLERY_BOARDS.free;
       if (typeof markGalleryMenu === 'function') markGalleryMenu(p.board);
@@ -154,7 +162,14 @@
       } else {
         renderBody();
       }
-      const chars = p.characters || [];
+      // 사용자 차단: 관련 개체 카드도 현재 소유자·종족 소유자 기준으로 거른다(내 개체는 그대로)
+      //   판정은 서버(ub_hidden) — 실패하면 관련 개체 카드를 내 개체만 남기고 숨긴다
+      let ubCharHidden = new Set();
+      if (window.UserBlock && (p.characters || []).length && UserBlock.needsServerFilter()) {
+        const r = await UserBlock.hiddenCharacterIds(p.characters.map(c => c.id));
+        ubCharHidden = r.error ? new Set(p.characters.map(c => String(c.id))) : r.hidden;
+      }
+      const chars = (p.characters || []).filter(c => c.owner_user_id === user?.id || !ubCharHidden.has(String(c.id)));
       if (chars.length) {
         document.getElementById('postChars').innerHTML = chars.map(c => glCharCardHtml(c)).join('');
         document.getElementById('charSection').classList.remove('gl-hidden');

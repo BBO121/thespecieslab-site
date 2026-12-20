@@ -73,7 +73,11 @@ async function searchCharacters(query, options = {}) {
   const q = normalizeSearchQuery(query);
 
   try {
-    let builder = sb.from('characters').select(
+    // 사용자 차단(js/user-block.js): 차단 필터가 필요하면 같은 행·공개 컬럼을 주는 목록용 뷰(characters_ub)로 조회하고
+    // ub_hidden=false 로 DB 단계에서 뺀다 — 차단 수와 무관하게 요청 길이 일정, 총 개수·페이지 수가 화면과 일치.
+    if (window.UserBlock) await UserBlock.ready();
+    const charSource = window.UserBlock ? UserBlock.charactersSource() : 'characters';
+    let builder = sb.from(charSource).select(
       'id, name, owner_custom_name, species_name, owner_nickname, owner_user_id, image_url, thumbnail_url, default_image_index, created_at, is_sensitive, sensitive_note',
       { count: 'exact' }
     );
@@ -84,6 +88,9 @@ async function searchCharacters(query, options = {}) {
     if (labberName && speciesName !== labberName) {
       builder = builder.neq('species_name', labberName);
     }
+
+    // 현재 소유자 또는 소속 종족의 현재 소유자가 내가 차단한 사람이면 제외(서버 판정)
+    if (window.UserBlock) builder = UserBlock.applyServerFilter(builder);
 
     if (q.length >= minLength) {
       // 등록명(name) + 소유주가 붙인 개체명(owner_custom_name, NULL 이면 매칭 안 될 뿐) + 소유주 닉네임 + 종족명
@@ -152,6 +159,12 @@ async function searchSpecies(query, options = {}) {
     // LABBER 종족은 일반 종족 목록/통합검색에 노출하지 않는다 (개체기록실 전용). utils.js 참고.
     if (typeof LABBER_SPECIES_ID !== 'undefined') builder = builder.neq('id', LABBER_SPECIES_ID);
 
+    // 사용자 차단: 현재 소유자가 내가 차단한 사람인 종족은 DB 조회 단계에서 제외(서버 판정 ub_hidden)
+    if (window.UserBlock) {
+      await UserBlock.ready();
+      builder = UserBlock.applyServerFilter(builder);
+    }
+
     if (q.length >= minLength) builder = builder.ilike('name', `%${escapeIlike(q)}%`);
     if (openType === 'open')   builder = builder.eq('open_type', 'open');
     if (openType === 'closed') builder = builder.eq('open_type', 'closed');
@@ -182,17 +195,27 @@ async function searchSpecies(query, options = {}) {
  * @param {{ limit?, signal?, minLength? }} options
  */
 async function searchUsers(query, options = {}) {
-  const { limit = 10, signal, minLength = SEARCH_MIN_LENGTH } = options;
+  // hideBlocked: 일반 검색(헤더 통합 검색 등)에서만 true. 기본 false —
+  //   소유주·디자이너·작가 지정, 이전·양도, 아이템·지갑 전송, 대량 등록 등 관리·필수 절차의 사용자 선택은 그대로 둔다.
+  const { limit = 10, signal, minLength = SEARCH_MIN_LENGTH, hideBlocked = false } = options;
   const q = normalizeSearchQuery(query);
   if (q.length < minLength) return { data: [], error: null, count: 0 };
 
   try {
-    let builder = sb.rpc('search_users', { p_query: q, p_limit: limit });
+    // 사용자 차단(hideBlocked): 내가 차단한 연구원은 결과에서 빼고, 빠질 수 있는 만큼 더 받아 limit 을 채운다.
+    // (전체 개수 total_count 는 받은 범위 안에서 빠진 수만큼만 보정 — 근사치)
+    const ub = hideBlocked && window.UserBlock ? await UserBlock.ready() : null;
+    if (ub && ub.failed) throw new Error('차단 목록을 불러오지 못했어요.');   // 차단 대상일 수 있는 결과를 그리지 않는다
+    const extra = ub && ub.blocked.size ? Math.min(ub.blocked.size, 50) : 0;
+    let builder = sb.rpc('search_users', { p_query: q, p_limit: limit + extra });
     if (signal) builder = builder.abortSignal(signal);
     const { data, error } = await builder;
     if (error) throw error;
-    const rows = data || [];
-    const count = rows.length ? Number(rows[0].total_count) || rows.length : 0;
+    const all = data || [];
+    const visible = extra ? UserBlock.filterUsers(all) : all;
+    const rows = visible.slice(0, limit);
+    const total = all.length ? Number(all[0].total_count) || all.length : 0;
+    const count = Math.max(rows.length, total - (all.length - visible.length));
     return { data: rows, error: null, count };
   } catch (err) {
     if (err.name === 'AbortError') return { data: [], error: null, count: 0, aborted: true };
@@ -224,7 +247,7 @@ async function searchAll(query, options = {}) {
   const [charsRes, speciesRes, usersRes] = await Promise.all([
     searchCharacters(q, { limit: charLimit, signal, minLength }),
     searchSpecies(q, { limit: speciesLimit, signal, minLength }),
-    searchUsers(q, { limit: userLimit, signal, minLength }),
+    searchUsers(q, { limit: userLimit, signal, minLength, hideBlocked: true }),
   ]);
 
   return {

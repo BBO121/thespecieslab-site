@@ -99,17 +99,21 @@ async function markAllReadSilent(userId, myNick) {
 }
 
 async function refreshNotifCount(userId, myNick) {
-  let query = sb.from('notifications')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_read', false);
+  const build = () => {
+    let query = sb.from('notifications')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_read', false);
 
-  if (myNick) {
-    query = query.or(`user_id.eq.${userId},user_nickname.eq.${myNick}`);
-  } else {
-    query = query.eq('user_id', userId);
-  }
+    if (myNick) {
+      query = query.or(`user_id.eq.${userId},user_nickname.eq.${myNick}`);
+    } else {
+      query = query.eq('user_id', userId);
+    }
+    return query;
+  };
 
-  const { count } = await query;
+  // 사용자 차단: 내가 차단한 연구원이 발생시킨 일반 알림(멘션·댓글·답글)은 개수에서도 뺀다(js/user-block.js)
+  const { count } = window.UserBlock ? await UserBlock.queryNotifications(build) : await build();
 
   const n = count || 0;
   const badge        = document.getElementById('notifBadge');
@@ -143,15 +147,17 @@ function openNotifFromSidebar() {
 }
 
 async function loadNotifList(userId, myNick) {
-  let query = sb.from('notifications').select('*');
-  if (myNick) {
-    query = query.or(`user_id.eq.${userId},user_nickname.eq.${myNick}`);
-  } else {
-    query = query.eq('user_id', userId);
-  }
-  const { data } = await query
-    .order('created_at', { ascending: false })
-    .limit(30);
+  const build = () => {
+    let query = sb.from('notifications').select('*');
+    if (myNick) {
+      query = query.or(`user_id.eq.${userId},user_nickname.eq.${myNick}`);
+    } else {
+      query = query.eq('user_id', userId);
+    }
+    return query.order('created_at', { ascending: false }).limit(30);
+  };
+  // 사용자 차단: 차단한 연구원이 발생시킨 일반 알림은 숨긴다(운영·거래 알림은 그대로)
+  const { data } = window.UserBlock ? await UserBlock.queryNotifications(build) : await build();
 
   const listEl = document.getElementById('notifPanelList');
   if (!listEl) return;

@@ -43,6 +43,7 @@
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -416,6 +417,22 @@
         speciesName     = sp.name;
         speciesOwnerUid  = sp.owner_user_id;
         _speciesOwnerUid = sp.owner_user_id;
+      }
+
+      // 사용자 차단: 디자인권의 현재 보유자 또는 종족의 현재 소유자가 내가 차단한 연구원이면 막는다.
+      // 내가 보유한 디자인권은 관리가 필요하므로 예외.
+      //   차단 목록을 못 받았으면 보유자 판정을 할 수 없으니 재시도 안내(내 디자인권은 그대로).
+      if (window.UserBlock) {
+        await UserBlock.ready();
+        const mine = !!(user && slot.owner_user_id === user.id);
+        if (!mine && UserBlock.isFailed()) {
+          UserBlock.renderLoadError(document.getElementById('slotContent'));
+          return;
+        }
+        if (!mine && (UserBlock.isUserBlocked(slot.owner_user_id) || (sp && UserBlock.isSpeciesBlocked(sp)))) {
+          UserBlock.renderAccessDenied(document.getElementById('slotContent'));
+          return;
+        }
       }
       afterDeleteHref = speciesHref;
 

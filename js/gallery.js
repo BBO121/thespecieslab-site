@@ -522,6 +522,43 @@ function createCharacterPicker(root, opts = {}) {
   return { getIds, getSelected: () => [...state.selected.values()], select, focus: () => input.focus(), input };
 }
 
+// 사용자 차단(js/user-block.js): 목록 카드에서 내가 차단한 연구원의 글을 뺀다. UserBlock.ready() 이후에 호출.
+function glUbFilterPosts(items) {
+  return window.UserBlock ? UserBlock.filterUsers(items || [], 'user_id') : (items || []);
+}
+
+// 사용자 차단 + 페이지네이션: 목록 RPC 는 서버 offset 으로 나눠 주므로, 차단한 연구원이 있으면
+// 처음부터 끝까지(최대 GL_UB_SCAN_MAX 개, 40개씩·5개 병렬) 받아 화면에서 거른 뒤 정확히 다시 나눈다
+// → 빈 페이지·건너뛰는 글 없음, 총 개수·페이지 수 = 실제 보이는 글. 차단이 없으면 기존 1회 조회 그대로.
+// fetchPage(limit, offset) → { data: { total, items }, error }
+//   차단 목록 조회 실패 → { ubFailed: true } (호출부가 목록 대신 재시도 안내)
+const GL_UB_SCAN_MAX = 3000;
+async function glUbLoadPage(fetchPage, page, per) {
+  const plain = () => fetchPage(per, (page - 1) * per);
+  if (!window.UserBlock) return plain();
+  await UserBlock.ready();
+  if (UserBlock.isFailed()) return { data: null, error: null, ubFailed: true };
+  if (!UserBlock.hasBlocks()) return plain();
+  const CH = 40;
+  const first = await fetchPage(CH, 0);
+  if (first.error) return first;
+  const total = Number(first.data?.total) || 0;
+  const seen = new Set();
+  const all = [];
+  const push = items => (items || []).forEach(p => { const k = String(p.id); if (!seen.has(k)) { seen.add(k); all.push(p); } });
+  push(first.data?.items);
+  const offsets = [];
+  for (let o = CH; o < Math.min(total, GL_UB_SCAN_MAX); o += CH) offsets.push(o);
+  for (let i = 0; i < offsets.length; i += 5) {
+    const rs = await Promise.all(offsets.slice(i, i + 5).map(o => fetchPage(CH, o)));
+    for (const r of rs) { if (r.error) return r; push(r.data?.items); }
+  }
+  const visible = glUbFilterPosts(all);
+  // 아주 큰 목록(최대치 초과)은 넘친 부분만 서버 개수로 더한다(그 구간은 근사)
+  const extra = Math.max(0, total - GL_UB_SCAN_MAX);
+  return { data: { total: visible.length + extra, items: visible.slice((page - 1) * per, page * per) }, error: null };
+}
+
 // ============================================================
 // 댓글 (자유/연구 공용) — 페이지 단위 더 보기, 답글 1단계
 // ============================================================
@@ -545,17 +582,17 @@ function mountGalleryComments(root, postId, user) {
   }
 
   function itemHtml(c, isReply) {
-    const head = c.is_deleted
+    const head = (c.is_deleted || c._ubHidden)
       ? '<span class="gl-cm-nick gl-muted">—</span>'
       : `<a class="gl-cm-nick" href="profile.html?user=${encodeURIComponent(c.user_id || '')}">${glEsc(c.nickname || '(탈퇴한 회원)')}</a>`;
     const tools = [
-      !isReply && !c.is_deleted && user ? '<button type="button" data-act="reply">답글</button>' : '',
+      !isReply && !c.is_deleted && !c._ubHidden && user ? '<button type="button" data-act="reply">답글</button>' : '',
       c.can_edit ? '<button type="button" data-act="edit">수정</button>' : '',
       c.can_delete ? '<button type="button" data-act="delete">삭제</button>' : '',
     ].join('');
     return `<div class="gl-cm" data-cid="${c.id}">
       <div class="gl-cm-head">${head}<span class="gl-cm-date">${glFmtDate(c.created_at, true)}${c.updated_at && !c.is_deleted ? ' (수정됨)' : ''}</span><span class="gl-cm-tools">${tools}</span></div>
-      <div class="gl-cm-body${c.is_deleted ? ' is-deleted' : ''}">${c.is_deleted ? '삭제된 댓글입니다' : glEsc(c.content)}</div>
+      <div class="gl-cm-body${(c.is_deleted || c._ubHidden) ? ' is-deleted' : ''}">${c.is_deleted ? '삭제된 댓글입니다' : c._ubHidden ? '숨겨진 댓글입니다' : glEsc(c.content)}</div>
       ${isReply ? '' : `<div class="gl-cm-replies${(c.replies || []).length ? '' : ' gl-hidden'}">${(c.replies || []).map(r => itemHtml(r, true)).join('')}</div><div class="gl-cm-reply-slot"></div>`}
     </div>`;
   }
@@ -568,12 +605,25 @@ function mountGalleryComments(root, postId, user) {
     busy = false;
     if (error) { list.insertAdjacentHTML('beforeend', `<p class="gl-sub" style="color:#b91c1c;">${glEsc(glRpcError(error, '댓글을 불러오지 못했어요.'))}</p>`); return; }
     total = data?.total || 0;
-    const items = data?.items || [];
+    // 사용자 차단: 차단한 연구원의 댓글·답글은 숨긴다. 그 댓글에 다른 연구원의 답글이 남아 있으면
+    // 답글이 보이도록 부모 자리만 "숨겨진 댓글"로 남긴다(제3자 답글은 숨기지 않음). 전체 개수는 서버 기준.
+    //   차단 목록을 못 받았으면 댓글 대신 재시도 안내.
+    if (window.UserBlock) await UserBlock.ready();
+    if (window.UserBlock && UserBlock.isFailed()) { list.innerHTML = UserBlock.inlineErrorHtml(); return; }
+    const ubHidden = c => !!(window.UserBlock && !c.is_deleted && UserBlock.isUserBlocked(c.user_id));
+    const items = (data?.items || []).map(c => {
+      const replies = (c.replies || []).filter(r => !ubHidden(r));
+      if (!ubHidden(c)) return { ...c, replies };
+      return replies.length ? { ...c, replies, _ubHidden: true, can_edit: false, can_delete: false } : null;
+    }).filter(Boolean);
     list.insertAdjacentHTML('beforeend', items.map(c => itemHtml(c, false)).join(''));
+    offset += (data?.items || []).length - items.length;   // 서버 페이지 기준으로 다음 offset 계산(뺀 것 포함)
     offset += items.length;
     root.querySelector('.gl-cm-total').textContent = total ? String(total) : '';
     root.querySelector('.gl-cm-more').classList.toggle('gl-hidden', offset >= total);
     if (!total) list.innerHTML = '<p class="gl-sub gl-muted" style="padding:10px 0;">첫 댓글을 남겨보세요.</p>';
+    // 이번 묶음이 전부 숨김이었고 뒤에 더 있으면 바로 다음 묶음을 받는다(빈 "더 보기" 방지)
+    if (!items.length && offset < total && (data?.items || []).length) return load(false);
   }
 
   root.addEventListener('input', e => {

@@ -672,6 +672,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -913,6 +914,8 @@
         }),
         loadCustomOrder(currentUser.id),
         loadTags(currentUser.id),
+        // 사용자 차단 목록 — 카드를 그리기 전에 받아 두어 차단 필터가 늦게 씌워지는(순간 노출) 일이 없게 한다
+        window.UserBlock ? UserBlock.ready() : null,
       ]);
 
       // 태그 조회 실패(SQL 미적용·네트워크) 시 태그 줄만 숨기고 폴더 기능은 그대로 쓴다
@@ -944,6 +947,20 @@
         document.getElementById('emptyState').style.display = 'flex';
         return;
       }
+
+      // 사용자 차단: 차단 대상 종족에 속한 내 개체 판정은 서버(ub_hidden)로 — 차단 대상 종족 목록 크기·클라이언트 조회 실패와 무관.
+      //   판정 조회까지 실패하면 카드 대신 재시도 안내(차단 대상일 수 있는 이미지를 그대로 그리지 않음).
+      if (window.UserBlock && chars.length && UserBlock.needsServerFilter()) {
+        const { hidden, error: ubErr } = await UserBlock.hiddenCharacterIds(chars.map(c => c.id));
+        if (ubErr) {
+          const grid = document.getElementById('charGrid');
+          if (grid) UserBlock.renderLoadError(grid);
+          return;
+        }
+        chars.forEach(c => { if (hidden.has(String(c.id))) c.ub_hidden = true; });
+      }
+      // 목록이 새로 그려질 때 이전 [표시하기] 토큰은 정리(새 진입에는 다시 필터)
+      if (window.UserBlock) UserBlock.clearRevealTokens();
 
       allChars   = chars;
       allFolders = applySavedFolderOrder(folders || []);
@@ -1098,12 +1115,18 @@
           ? `style="background-image:url('${c.thumbnail_url || c.image_url}');background-size:cover;background-position:center;"`
           : '';
         const displayImgDiv = `style="background-image:url('${resolveCharacterImage(c)}');background-size:cover;background-position:center;"`;
-        const imgHtml = c.is_sensitive && characterHasVisibleRealImage(c)
+        const imgHtmlBase = c.is_sensitive && characterHasVisibleRealImage(c)
           ? `<div style="position:relative;overflow:hidden;border-radius:0;">
                <div class="character-img blurred" ${imgDiv}></div>
                <div class="sensitive-overlay" onclick="revealSensitive(this,event)"><div style="display:flex;flex-direction:column;align-items:center;gap:5px;"><svg width="28" height="26" viewBox="0 0 28 26" fill="none"><path d="M14 2L26 24H2L14 2Z" stroke="#b91c1c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="9" x2="14" y2="16" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="20" r="1.2" fill="#b91c1c"/></svg><span class="so-label" style="color:#b91c1c;font-size:16px;font-weight:700;">민감한 요소</span>${c.sensitive_note ? '<span class="sensitive-overlay-note">' + c.sensitive_note + '</span>' : ''}<span class="sensitive-overlay-hint">누르면 이미지가 보여요</span></div></div>
              </div>`
           : `<div class="character-img" ${displayImgDiv}></div>`;
+        // 사용자 차단: 내가 차단한 연구원의 종족에 속한 "내 개체"는 숨기지 않고 차단 필터를 씌운다.
+        // 표시하기 = 이 카드만 해제(새로고침·재진입 시 다시 가려짐). 민감한 요소 필터와는 따로 동작한다.
+        //   해제한 카드를 눌러 상세로 가면 그 1번은 상세 필터를 생략한다(c.id 토큰).
+        const imgHtml = (window.UserBlock && UserBlock.getCharacterBlockState(c, { context: 'mine' }) === 'masked')
+          ? `<div class="ub-mask-wrap">${imgHtmlBase}${UserBlock.maskOverlayHtml(c.id)}</div>`
+          : imgHtmlBase;
 
         return `
           <a href="character.html?id=${c.id}" class="character-card"
@@ -2154,10 +2177,12 @@
         const name      = displayCharName(c) || '';
         const sensitive = c.is_sensitive && characterHasVisibleRealImage(c);
         const src       = sensitive ? (c.thumbnail_url || c.image_url) : resolveCharacterImage(c);
+        // 사용자 차단: 순서 편집 썸네일도 차단 필터 대상이면 흐리게(민감 표시 설정과 무관)
+        const ubMasked  = !!(window.UserBlock && UserBlock.getCharacterBlockState(c, { context: 'mine' }) === 'masked');
         return `
           <div class="order-card" data-id="${c.id}">
-            <div class="order-card-media">
-              <img class="order-card-img${sensitive ? ' blurred' : ''}" src="${escAttr(src || '')}" alt="" loading="lazy" draggable="false">
+            <div class="order-card-media${ubMasked ? ' ub-mask-wrap' : ''}">
+              <img class="order-card-img${sensitive ? ' blurred' : ''}${ubMasked ? ' ub-blurred' : ''}" src="${escAttr(src || '')}" alt="" loading="lazy" draggable="false">
               ${sensitive ? '<span class="order-card-sensitive">민감한 요소</span>' : ''}
               <span class="order-card-num">${i + 1}</span>
               <span class="order-card-handle" title="드래그해서 옮기기" aria-hidden="true">⠿</span>

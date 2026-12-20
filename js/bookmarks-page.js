@@ -38,6 +38,27 @@ async function initPage() {
   _bmRows = data || [];
   _bmDataMap = await bmFetchTargetRows(_bmRows.map(r => ({ type: r.target_type, id: r.target_id })));
 
+  // 사용자 차단: 차단 대상(현재 소유자·종족 현재 소유자)의 종족·개체 북마크는 목록에서 뺀다.
+  // 북마크 데이터는 그대로라 차단을 해제하면 다시 보인다. 내 소유 개체는 그대로 둔다.
+  //   판정은 서버(ub_hidden) — 클라이언트 차단 목록 조회 실패와 무관. 판정 조회가 실패하면 목록 대신 재시도 안내.
+  if (window.UserBlock) {
+    await UserBlock.ready();
+    const ids = t => _bmRows.filter(r => r.target_type === t).map(r => r.target_id);
+    const [spRes, chRes] = await Promise.all([UserBlock.hiddenSpeciesIds(ids('species')), UserBlock.hiddenCharacterIds(ids('character'))]);
+    if (spRes.error || chRes.error) {
+      document.getElementById('pageLoading').style.display = 'none';
+      const pc = document.getElementById('pageContent');
+      UserBlock.renderLoadError(pc);
+      return;
+    }
+    _bmRows = _bmRows.filter(r => {
+      const d = _bmDataMap.get(`${r.target_type}:${r.target_id}`);
+      if (r.target_type === 'species') return !spRes.hidden.has(String(r.target_id));
+      if (d && d.owner_user_id === user.id) return true;   // 내 소유 개체는 그대로
+      return !chRes.hidden.has(String(r.target_id));
+    });
+  }
+
   document.getElementById('pageLoading').style.display = 'none';
   document.getElementById('pageContent').style.display = '';
   renderBmGrid();

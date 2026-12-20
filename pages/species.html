@@ -180,6 +180,7 @@
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261128-collection"></script>
   <script src="../js/notifications.js"></script>
@@ -327,6 +328,19 @@
         return;
       }
 
+      // 사용자 차단: 현재 소유자가 내가 차단한 연구원이면 종족 정보를 그리기 전에 막는다(제목·이미지 선노출 없음).
+      //   차단 목록 조회가 실패한 경우엔 서버 판정(ub_hidden)으로 확인하고, 그것도 실패하면 재시도 안내.
+      if (window.UserBlock) {
+        await UserBlock.ready();
+        let spHidden = UserBlock.isSpeciesBlocked(s), spErr = null;
+        if (UserBlock.isFailed()) ({ hidden: spHidden, error: spErr } = await UserBlock.checkHidden('species', s.id));
+        if (spErr) { UserBlock.renderLoadError(document.getElementById('speciesDetail')); return; }
+        if (spHidden) {
+          UserBlock.renderAccessDenied(document.getElementById('speciesDetail'));
+          return;
+        }
+      }
+
       currentSpecies = s;
       document.title = `${s.name} — 종족연구소`;
 
@@ -382,8 +396,11 @@
         const internalIds = s.affiliated_species.filter(a => a.type === 'internal').map(a => a.species_id);
         const internalMap = {};
         if (internalIds.length) {
-          const { data: spData } = await sb.from('species').select('id, name, image_url, thumbnail_url, age_limit, default_image_index, is_sensitive, sensitive_note').in('id', internalIds);
-          (spData || []).forEach(sp => { internalMap[sp.id] = sp; });
+          // 사용자 차단: 차단 대상이 현재 소유한 제휴종족 카드는 빼고 그린다(서버 판정 — 차단 목록 조회 실패와 무관)
+          let spQ = sb.from('species').select('id, name, owner_user_id, image_url, thumbnail_url, age_limit, default_image_index, is_sensitive, sensitive_note').in('id', internalIds);
+          if (window.UserBlock) spQ = UserBlock.applyServerFilter(spQ);
+          const { data: spData } = await spQ;
+          (spData || []).forEach(sp => { if (!(window.UserBlock && UserBlock.isSpeciesBlocked(sp))) internalMap[sp.id] = sp; });
         }
         const items = s.affiliated_species.map(item => {
           if (item.type === 'internal') {
@@ -577,8 +594,15 @@
         .order('slot_number', { ascending: true, nullsFirst: false });
 
       if (slotsError) console.error('[species.html] 디자인권 목록 조회 실패:', slotsError);
-      const visibleSlots = (slots || []).filter(sl => sl.status === 'active' || sl.status === 'used');
-      if (visibleSlots.length > 0 || isOwner || isSuperAdmin) {
+      // 사용자 차단: 차단 대상이 현재 보유한 디자인권은 빼고 보여준다(종족주·운영진 관리 화면은 그대로).
+      const visibleSlots = (slots || []).filter(sl => sl.status === 'active' || sl.status === 'used')
+        .filter(sl => isOwner || isSuperAdmin || !(window.UserBlock && UserBlock.isUserBlocked(sl.owner_user_id)));
+      //   차단 목록을 못 받았으면(실패) 보유자 판정을 할 수 없으니 목록 대신 재시도 안내(관리 화면은 그대로)
+      if (window.UserBlock && UserBlock.isFailed() && !isOwner && !isSuperAdmin && visibleSlots.length) {
+        document.getElementById('slotsSection').style.display = '';
+        const sg = document.getElementById('slotGrid');
+        if (sg) sg.innerHTML = UserBlock.inlineErrorHtml();
+      } else if (visibleSlots.length > 0 || isOwner || isSuperAdmin) {
         document.getElementById('slotsSection').style.display = '';
         renderSlots(visibleSlots);
       }

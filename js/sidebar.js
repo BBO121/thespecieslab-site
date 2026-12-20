@@ -871,6 +871,8 @@ async function loadSpeciesSidebar() {
   // LABBER 종족은 일반 종족 목록/플라이아웃에 노출하지 않는다 (개체기록실 전용 — utils.js LABBER_SPECIES_ID).
   let speciesQuery = sb.from('species').select('id, name').order('name');
   if (typeof LABBER_SPECIES_ID !== 'undefined') speciesQuery = speciesQuery.neq('id', LABBER_SPECIES_ID);
+  // 사용자 차단(js/user-block.js): 내가 차단한 연구원이 현재 소유한 종족은 사이드바 목록에서도 뺀다
+  if (window.UserBlock) { await UserBlock.ready(); speciesQuery = UserBlock.applySpeciesQuery(speciesQuery); }
   const { data, error } = await speciesQuery;
 
   const q    = new URLSearchParams(window.location.search);

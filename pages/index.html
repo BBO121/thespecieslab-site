@@ -173,6 +173,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/auth.js"></script>
+  <script src="../js/user-block.js?v=20261219"></script>
   <script src="../js/achievements.js"></script>
   <script src="../js/sidebar.js?v=20261129-homead"></script>
   <script src="../js/notifications.js"></script>
@@ -186,23 +187,32 @@
     const TYPE_CLASS  = { free: 'adoption-type--free', paid: 'adoption-type--paid', currency: 'adoption-type--currency', auction: 'adoption-type--auction', etc: 'adoption-type--paid' };
 
     async function loadIndex() {
+      // 사용자 차단(js/user-block.js): 목록을 그리기 전에 상태를 확인하고 DB 조회 단계(서버 판정 ub_hidden)에서 거른다
+      // (작성자·분양 개체 현재 소유자·종족 현재 소유자 모두 서버가 판정 → 순간 노출 없음, 8개 그대로 채움)
+      const UB = window.UserBlock || null;
+      if (UB) await UB.ready();
+      const ubSpecies   = q => UB ? UB.applyServerFilter(q) : q;
+      const ubAdoptions = q => UB ? UB.applyServerFilter(q) : q;
+      const ubAdoptLimit = 8;
       const [
         { data: speciesList },
-        { data: adoptionList },
-        { data: eventAdoptionList },
+        { data: rawAdoptionList },
+        { data: rawEventAdoptionList },
         { data: noticeList },
         { data: updateNoteList },
         { data: eventList },
       ] = await Promise.all([
-        sb.from('species').select('id, name, image_url, thumbnail_url, default_image_index, is_sensitive, sensitive_note, age_limit').neq('id', LABBER_SPECIES_ID).order('created_at', { ascending: false }).limit(18),
-        sb.from('adoptions').select('id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note)').eq('is_featured_event', false).or('status.is.null,status.neq.완료').order('created_at', { ascending: false }).limit(8),
+        ubSpecies(sb.from('species').select('id, name, image_url, thumbnail_url, default_image_index, is_sensitive, sensitive_note, age_limit').neq('id', LABBER_SPECIES_ID)).order('created_at', { ascending: false }).limit(18),
+        ubAdoptions(sb.from('adoptions').select('id, user_id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note, owner_user_id)').eq('is_featured_event', false).or('status.is.null,status.neq.완료')).order('created_at', { ascending: false }).limit(ubAdoptLimit),
         // 이벤트 경매 — 일반 8개 제한과 무관하게 항상 최상단에 전부 표시 (일반 목록과 중복 없음)
-        sb.from('adoptions').select('id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note)').eq('is_featured_event', true).or('status.is.null,status.neq.완료').order('created_at', { ascending: false }),
+        ubAdoptions(sb.from('adoptions').select('id, user_id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note, owner_user_id)').eq('is_featured_event', true).or('status.is.null,status.neq.완료')).order('created_at', { ascending: false }),
         sb.from('notices').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }),
         sb.from('update_notes').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }).limit(2),
         // 진행 중인 이벤트 = 상단 고정(is_pinned)된 이벤트. 종료 시 관리자가 고정을 해제하면 메인에서 자동으로 사라짐
         sb.from('events').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }).limit(1),
       ]);
+      const adoptionList      = rawAdoptionList;
+      const eventAdoptionList = rawEventAdoptionList;
 
       // 공지 바 렌더 — 고정된 공지가 여러 개면 전부 표시
       if (noticeList && noticeList.length > 0) {

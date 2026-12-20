@@ -304,9 +304,9 @@
               <p class="form-label" style="margin-bottom:14px;">개체 항목</p>
               <div id="customFieldInputs"></div>
             </div>
-            <section id="labberEnvironments" class="form-group" hidden>
-              <p class="form-label">배양환경</p>
-              <div style="white-space:pre-line; overflow-wrap:anywhere;"></div>
+            <section id="labberEnvironments" hidden>
+              <p class="form-label">배양환경 <span class="form-hint-inline">최대 3개 · 각 40자 · 지우고 저장하면 삭제돼요</span></p>
+              <div style="display:grid; gap:6px; margin-top:6px;"></div>
             </section>
 
             <!-- 분류 -->
@@ -1287,6 +1287,7 @@
 
     document.getElementById('cancelBtn').href = `character.html?id=${charId}`;
 
+    let initialEnvironments = null;
     async function initPage() {
       const user = await getUser();
       if (!user) { window.location.href = 'login.html'; return; }
@@ -1415,12 +1416,18 @@
           const { data, error } = await sb.from('labber_character_decor')
             .select('decos').eq('character_id', c.id).maybeSingle();
           if (error) throw error;
-          const names = Array.isArray(data?.decos) ? data.decos.filter(name => typeof name === 'string' && name.trim()) : [];
-          if (names.length) {
-            const section = document.getElementById('labberEnvironments');
-            section.querySelector('div').textContent = names.join('\n');
-            section.hidden = false;
+          const section = document.getElementById('labberEnvironments');
+          const names = data?.decos ?? [];
+          for (let i = 0; i < 3; i++) {
+            const input = document.createElement('input');
+            input.className = 'form-input';
+            input.placeholder = '배양환경 ' + (i + 1);
+            input.setAttribute('aria-label', input.placeholder);
+            input.value = names[i] ?? '';
+            section.querySelector('div').append(input);
           }
+          initialEnvironments = names;
+          section.hidden = false;
         } catch (err) {
           console.warn('[LABBER] 배양환경 조회 실패', err.message);
         }
@@ -2259,6 +2266,16 @@
       const btn     = document.getElementById('submitBtn');
       errorEl.textContent = '';
 
+      const nextEnvironments = initialEnvironments === null ? null :
+        Array.from(document.querySelectorAll('#labberEnvironments input'), el => el.value.trim().normalize('NFC')).filter(Boolean);
+      if (nextEnvironments && (nextEnvironments.some(name => [...name].length > 40) ||
+          new Set(nextEnvironments.map(name => name.toLowerCase())).size !== nextEnvironments.length)) {
+        errorEl.textContent = '배양환경은 중복 없이 각각 40자 이내로 입력해주세요.';
+        document.getElementById('labberEnvironments').scrollIntoView({ block: 'center' });
+        alert(errorEl.textContent);
+        return;
+      }
+
       // 소유주 전용 저장 (개체명·소유주 영역만)
       if (editRole === 'owner') {
         // 소유주는 개체명(characters.name)이 아닌 소유주 설정 개체명(owner_custom_name)만 편집한다.
@@ -2612,6 +2629,14 @@
 
         if (error) {
           throw new Error(`저장에 실패했어요: ${error.message}`);
+        }
+
+        if (nextEnvironments && JSON.stringify(nextEnvironments) !== JSON.stringify(initialEnvironments)) {
+          const { error: envError } = await sb.rpc('edit_labber_environments', {
+            p_character_id: charId, p_previous: initialEnvironments, p_names: nextEnvironments
+          });
+          if (envError) throw new Error('기본 정보는 저장됐지만 배양환경 저장에 실패했어요. 새로고침 후 현재 값을 확인해주세요.');
+          initialEnvironments = nextEnvironments;
         }
 
         // 성장 Step 이미지 반영: 새 파일 있는 Step은 upsert, ✕로 제거된 Step은 delete

@@ -33,7 +33,7 @@
   <meta name="twitter:description" content="종족과 개체를 기록하고 관리하는 아카이브">
   <meta name="twitter:image" content="https://thespecieslab.com/images/og-thumbnail.jpg">
 
-  <link rel="stylesheet" href="../css/style.css?v=20261129-homead">
+  <link rel="stylesheet" href="../css/style.css?v=20261220-homebanner">
   <style>
     /* 배지가 3개([경매][재화거래][상태])일 때 좁은 모바일 카드에서 넘치지 않도록 줄바꿈 */
     .adoption-card-badges { flex-wrap: wrap; row-gap: 4px; }
@@ -84,7 +84,12 @@
     <!-- 메인 콘텐츠 -->
     <main class="main">
 
-      <!-- 검색 -->
+      <!-- 메인 배너 슬라이드 — LABBER → 업데이트 공지(고정 최신 1건, 아트웍 위 제목 자동 표시) -->
+      <div class="home-banner-wrap">
+        <div id="homeBanner" class="home-banner" role="region" aria-roledescription="carousel" aria-label="메인 배너" hidden></div>
+      </div>
+
+      <!-- 검색 (배너 아래) -->
       <div class="search-wrap">
         <div class="search-box">
           <input
@@ -100,13 +105,6 @@
           </svg>
           <ul class="search-dropdown" id="searchDropdown"></ul>
         </div>
-      </div>
-
-      <!-- 공지/업데이트/이벤트 바 묶음 -->
-      <div style="display:flex; flex-direction:column; gap:3px; margin-bottom:16px;">
-        <div id="noticeBar"></div>
-        <div id="updateNoteBar"></div>
-        <div id="eventBar"></div>
       </div>
 
       <!-- 종족 섹션 -->
@@ -186,6 +184,240 @@
     const TYPE_LABEL = { free: '무료', paid: '유료', currency: '재화거래', auction: '경매', etc: '기타' };
     const TYPE_CLASS  = { free: 'adoption-type--free', paid: 'adoption-type--paid', currency: 'adoption-type--currency', auction: 'adoption-type--auction', etc: 'adoption-type--paid' };
 
+    // ── 홈 아트웍 배너 ─────────────────────────────────────────────
+    // 슬라이드는 두 종류만: ① LABBER 고정 링크 배너 → ② 업데이트 공지 배너.
+    // 업데이트 공지 = update_notes 중 상단 고정(is_pinned)된 최신 1건. 아트웍은 고정이고
+    // 말풍선 안 글씨(제목)만 게시글에 따라 자동으로 바뀐다. 고정 글이 없으면 LABBER 만 노출.
+    // PC 2000×440 · 모바일 1080×480. 이미지가 깨지면 텍스트 슬라이드로 대체.
+    // 새 이미지는 tools/publish/allowlist.txt 에도 추가해야 PUBLIC 에 반영된다.
+    const HOME_UPDATE_BANNER_ART = {
+      pc: '../images/slide/banner_notice.png', mobile: '../images/slide/banner_notice_M.png',
+    };
+    const HOME_BANNER_AUTOPLAY_MS = 5000;   // 자동 넘김 간격
+    // 게시글과 무관한 고정 링크 슬라이드 (게시글 슬라이드보다 앞에, 적힌 순서대로 노출)
+    const HOME_BANNER_LINKS = [
+      { key: 'link:labber-lab', label: 'LABBER', title: 'LABBER 연구소', href: 'labber-lab.html',
+        pc: '../images/slide/banner_labber.png', mobile: '../images/slide/banner_labber_M.png' },
+    ];
+    const HOME_BANNER_MOBILE_MQ = '(max-width: 767px)';  // 사이트 공통 모바일 분기점
+
+    const HOME_BOARD_TYPES = {
+      notice: { label: '공지',     detail: 'notice-detail.html' },
+      update: { label: '업데이트', detail: 'update-note-detail.html' },
+      event:  { label: '이벤트',   detail: 'event-detail.html' },
+    };
+
+    function homeEsc(s) {
+      return typeof escapeHtml === 'function' ? escapeHtml(String(s ?? '')) : String(s ?? '');
+    }
+
+    function renderHomeBoards(latestUpdate) {
+      const slides = HOME_BANNER_LINKS.map(l => ({ type: 'link', key: l.key, href: l.href,
+        label: l.label, title: l.title, pc: l.pc || l.mobile, mobile: l.mobile || l.pc }));
+      if (latestUpdate) {
+        const art = HOME_UPDATE_BANNER_ART;
+        slides.push({ type: 'update', post: latestUpdate, key: `update:${latestUpdate.id}`, overlay: true,
+          pc: art.pc || art.mobile, mobile: art.mobile || art.pc });
+      }
+      initHomeBanner(slides);
+    }
+
+    // 업데이트 공지 아트웍 위 말풍선 텍스트 (라벨·제목·자세히 보기)
+    // 배너 표시용 제목만 가공(게시글 제목·DB 원본은 그대로): 앞쪽 이모지 제거 +
+    // '[ver. x.x.x]' 뒤에서 줄바꿈. 형식이 다르면 이모지만 뺀 제목을 그대로 표시.
+    function homeNoticeTitleHtml(rawTitle) {
+      const t = String(rawTitle ?? '').replace(/^[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}️‍\s]+/u, '');
+      const m = t.match(/^(\[\s*ver\.?\s*\d+(?:\.\d+)*\s*\])\s*(.*)$/is);
+      return m ? `${homeEsc(m[1])}<br>${homeEsc(m[2])}` : homeEsc(t);
+    }
+
+    function homeNoticeOverlay(s) {
+      const m = homeSlideMeta(s);
+      return `
+              <span class="home-banner-notice">
+                <span class="home-banner-notice-title">${homeNoticeTitleHtml(m.title)}</span>
+                <span class="home-banner-notice-more">자세히 보기 ›</span>
+              </span>`;
+    }
+
+    // 아트웍 없는 게시글용 텍스트 슬라이드 내용
+    function homeSlideMeta(s) {
+      if (s.type === 'link') return { label: s.label, title: s.title, href: s.href };
+      const t = HOME_BOARD_TYPES[s.type];
+      return { label: t.label, title: s.post.title, href: `${t.detail}?id=${encodeURIComponent(s.post.id)}` };
+    }
+
+    function homeTextSlideInner(s) {
+      const m = homeSlideMeta(s);
+      return `
+              <span class="home-banner-text home-banner-text--${s.type === 'link' ? 'event' : s.type}">
+                <span class="home-banner-text-label">${homeEsc(m.label)}</span>
+                <span class="home-banner-text-title">${homeEsc(m.title)}</span>
+                <span class="home-banner-text-more">자세히 보기 ›</span>
+              </span>`;
+    }
+
+    function initHomeBanner(allSlides) {
+      const root = document.getElementById('homeBanner');
+      let slides = allSlides.slice();
+      let index = 0;
+
+      if (!slides.length) { root.hidden = true; root.innerHTML = ''; return; }
+
+      root.innerHTML = `
+        <div class="home-banner-viewport">
+          <div class="home-banner-track"></div>
+        </div>
+        <button type="button" class="home-banner-btn home-banner-btn--prev" aria-label="이전 배너">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="home-banner-btn home-banner-btn--next" aria-label="다음 배너">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="home-banner-counter" aria-hidden="true"></span>
+        <span class="home-banner-sr" aria-live="polite"></span>`;
+
+      const viewport = root.querySelector('.home-banner-viewport');
+      const track    = root.querySelector('.home-banner-track');
+      const prevBtn  = root.querySelector('.home-banner-btn--prev');
+      const nextBtn  = root.querySelector('.home-banner-btn--next');
+      const counter  = root.querySelector('.home-banner-counter');
+      const live     = root.querySelector('.home-banner-sr');
+
+      const buildSlides = () => {
+        track.innerHTML = slides.map((s, i) => {
+          const m = homeSlideMeta(s);
+          const title = homeEsc(m.title);
+          return `
+          <div class="home-banner-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} / ${slides.length}" data-key="${homeEsc(s.key)}">
+            <a class="home-banner-link${s.pc && s.overlay ? ' home-banner-link--overlay' : ''}" href="${homeEsc(m.href)}" draggable="false" aria-label="${homeEsc(m.label)}: ${title}">${s.pc ? `
+              <picture>
+                <source media="${HOME_BANNER_MOBILE_MQ}" srcset="${homeEsc(s.mobile)}" width="1080" height="480">
+                <img src="${homeEsc(s.pc)}" alt="${s.overlay ? '' : title}" width="2000" height="440" draggable="false" decoding="async"${i === 0 ? ' fetchpriority="high"' : ''}>
+              </picture>${s.overlay ? homeNoticeOverlay(s) : ''}` : homeTextSlideInner(s)}
+            </a>
+          </div>`;
+        }).join('');
+        // 아트웍 이미지가 깨지면 그 슬라이드만 텍스트 슬라이드로 전환
+        track.querySelectorAll('img').forEach(img => {
+          img.addEventListener('error', () => {
+            const slideEl = img.closest('.home-banner-slide');
+            const s = slides.find(x => x.key === slideEl?.dataset.key);
+            if (!s) return;
+            s.pc = s.mobile = null;
+            const linkEl = img.closest('.home-banner-link');
+            linkEl.classList.remove('home-banner-link--overlay');
+            linkEl.innerHTML = homeTextSlideInner(s);
+          }, { once: true });
+        });
+      };
+
+      // 현재 슬라이드만 탭 포커스·스크린리더 대상
+      const update = (announce) => {
+        track.style.transform = `translateX(${-index * 100}%)`;
+        track.querySelectorAll('.home-banner-slide').forEach((el, i) => {
+          const active = i === index;
+          el.setAttribute('aria-hidden', active ? 'false' : 'true');
+          el.querySelector('a').tabIndex = active ? 0 : -1;
+        });
+        const multi = slides.length > 1;
+        prevBtn.hidden = nextBtn.hidden = counter.hidden = !multi;
+        counter.textContent = `${index + 1} / ${slides.length}`;
+        if (announce) live.textContent = `${slides.length}개 중 ${index + 1}번째 배너`;
+      };
+
+      // 자동 넘김 — 마우스를 올렸을 때·키보드 포커스·스와이프 중·탭이 숨겨졌을 때는 멈춘다
+      let autoTimer = null, hovering = false, kbFocus = false, touching = false;
+      const stopAuto = () => { clearInterval(autoTimer); autoTimer = null; };
+      const startAuto = () => {
+        stopAuto();
+        if (slides.length < 2 || hovering || kbFocus || touching || document.hidden) return;
+        autoTimer = setInterval(() => go(index + 1, false), HOME_BANNER_AUTOPLAY_MS);
+      };
+
+      // manual = 사용자가 직접 넘김 → 스크린리더 안내 + 자동 넘김 타이머 다시 시작
+      const go = (to, manual = true) => {
+        if (slides.length < 2) return;
+        index = (to + slides.length) % slides.length;
+        update(manual);
+        if (manual) startAuto();
+      };
+
+      root.addEventListener('mouseenter', () => { hovering = true; stopAuto(); });
+      root.addEventListener('mouseleave', () => { hovering = false; startAuto(); });
+      root.addEventListener('focusin', (e) => {
+        let visible = false;
+        try { visible = e.target.matches(':focus-visible'); } catch (_) {}
+        if (visible) { kbFocus = true; stopAuto(); }
+      });
+      root.addEventListener('focusout', (e) => {
+        if (root.contains(e.relatedTarget)) return;
+        kbFocus = false; startAuto();
+      });
+      document.addEventListener('visibilitychange', startAuto);
+
+      prevBtn.addEventListener('click', () => go(index - 1));
+      nextBtn.addEventListener('click', () => go(index + 1));
+
+      // 키보드 — 배너 안에 포커스가 있을 때 ←/→ 로 넘기기 (현재 배너 링크로 포커스 유지)
+      root.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (slides.length < 2) return;
+        e.preventDefault();
+        const onLink = !!e.target.closest('.home-banner-link');
+        go(index + (e.key === 'ArrowLeft' ? -1 : 1));
+        if (onLink) track.querySelectorAll('.home-banner-link')[index]?.focus({ preventScroll: true });
+      });
+
+      // 스와이프 — 터치/펜만. 일정 거리 이상 움직였으면 이어지는 클릭(상세 이동)을 막는다.
+      const SWIPE_LOCK = 8;     // 이 이상 가로로 움직이면 '스와이프'로 판단
+      let startX = 0, startY = 0, dx = 0, pointerId = null, dragging = false, suppressClick = false;
+
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || slides.length < 2) return;
+        pointerId = e.pointerId; startX = e.clientX; startY = e.clientY; dx = 0; dragging = false;
+        touching = true; stopAuto();
+      });
+      viewport.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== pointerId) return;
+        const mx = e.clientX - startX, my = e.clientY - startY;
+        if (!dragging) {
+          if (Math.abs(mx) < SWIPE_LOCK || Math.abs(mx) < Math.abs(my)) {
+            if (Math.abs(my) > SWIPE_LOCK) { pointerId = null; touching = false; startAuto(); }   // 세로 스크롤로 판단 → 놓아줌
+            return;
+          }
+          dragging = true;
+          track.classList.add('is-dragging');
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        dx = mx;
+        track.style.transform = `translateX(calc(${-index * 100}% + ${dx}px))`;
+      });
+      const endDrag = (e) => {
+        if (e.pointerId !== pointerId) return;
+        pointerId = null;
+        touching = false;
+        if (!dragging) { startAuto(); return; }
+        dragging = false;
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 400);   // 클릭 이벤트가 안 오는 기기 대비
+        track.classList.remove('is-dragging');
+        const threshold = Math.min(60, viewport.clientWidth * 0.15);
+        if (e.type === 'pointerup' && Math.abs(dx) > threshold) go(index + (dx < 0 ? 1 : -1));
+        else { update(false); startAuto(); }
+      };
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+      viewport.addEventListener('click', (e) => {
+        if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; }
+      }, true);
+
+      buildSlides();
+      update(false);
+      root.hidden = false;
+      startAuto();
+    }
+
     async function loadIndex() {
       // 사용자 차단(js/user-block.js): 목록을 그리기 전에 상태를 확인하고 DB 조회 단계(서버 판정 ub_hidden)에서 거른다
       // (작성자·분양 개체 현재 소유자·종족 현재 소유자 모두 서버가 판정 → 순간 노출 없음, 8개 그대로 채움)
@@ -198,54 +430,20 @@
         { data: speciesList },
         { data: rawAdoptionList },
         { data: rawEventAdoptionList },
-        { data: noticeList },
         { data: updateNoteList },
-        { data: eventList },
       ] = await Promise.all([
         ubSpecies(sb.from('species').select('id, name, image_url, thumbnail_url, default_image_index, is_sensitive, sensitive_note, age_limit').neq('id', LABBER_SPECIES_ID)).order('created_at', { ascending: false }).limit(18),
         ubAdoptions(sb.from('adoptions').select('id, user_id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note, owner_user_id)').eq('is_featured_event', false).or('status.is.null,status.neq.완료')).order('created_at', { ascending: false }).limit(ubAdoptLimit),
         // 이벤트 경매 — 일반 8개 제한과 무관하게 항상 최상단에 전부 표시 (일반 목록과 중복 없음)
         ubAdoptions(sb.from('adoptions').select('id, user_id, character_name, species_name, adoption_type, status, image_url, thumbnail_url, characters(is_sensitive, sensitive_note, owner_user_id)').eq('is_featured_event', true).or('status.is.null,status.neq.완료')).order('created_at', { ascending: false }),
-        sb.from('notices').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }),
-        sb.from('update_notes').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }).limit(2),
-        // 진행 중인 이벤트 = 상단 고정(is_pinned)된 이벤트. 종료 시 관리자가 고정을 해제하면 메인에서 자동으로 사라짐
-        sb.from('events').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }).limit(1),
+        // 업데이트 공지 배너 — 상단 고정(is_pinned)된 최신 업데이트 1건 (공지·이벤트는 배너에서 제외)
+        sb.from('update_notes').select('id, title').eq('is_pinned', true).order('created_at', { ascending: false }).limit(1),
       ]);
       const adoptionList      = rawAdoptionList;
       const eventAdoptionList = rawEventAdoptionList;
 
-      // 공지 바 렌더 — 고정된 공지가 여러 개면 전부 표시
-      if (noticeList && noticeList.length > 0) {
-        document.getElementById('noticeBar').innerHTML = noticeList.map((n, i) => `
-          <div class="notice-bar" style="display:flex; margin-bottom:0;">
-            <span class="notice-bar-label">공지</span>
-            <a class="notice-bar-title" href="notice-detail.html?id=${n.id}">${n.title}</a>
-            ${i === 0 ? `<a class="notice-bar-more" href="notice.html">전체보기 ›</a>` : ''}
-          </div>
-        `).join('');
-      }
-
-      // 업데이트노트 바 렌더
-      if (updateNoteList && updateNoteList.length > 0) {
-        document.getElementById('updateNoteBar').innerHTML = updateNoteList.map((n, i) => `
-          <div class="notice-bar" style="display:flex; margin-bottom:0;">
-            <span class="notice-bar-label">업데이트</span>
-            <a class="notice-bar-title" href="update-note-detail.html?id=${n.id}">${n.title}</a>
-            ${i === 0 ? `<a class="notice-bar-more" href="update-note.html">전체보기 ›</a>` : ''}
-          </div>
-        `).join('');
-      }
-
-      // 이벤트 바 렌더 — 진행 중(고정)인 이벤트가 없으면 행 자체를 숨김
-      if (eventList && eventList.length > 0) {
-        document.getElementById('eventBar').innerHTML = eventList.map(e => `
-          <div class="notice-bar" style="display:flex; margin-bottom:0;">
-            <span class="notice-bar-label notice-bar-label--event">이벤트</span>
-            <a class="notice-bar-title" href="event-detail.html?id=${e.id}">${e.title}</a>
-            <a class="notice-bar-more" href="events.html">전체보기 ›</a>
-          </div>
-        `).join('');
-      }
+      // 배너 슬라이드 — LABBER → 업데이트 공지(고정 최신 1건)
+      renderHomeBoards((updateNoteList || [])[0] || null);
 
       // 종족 렌더
       const speciesGrid    = document.getElementById('speciesGrid');

@@ -2546,6 +2546,19 @@
       // LABBER SUBJECT 카드 데이터 — 반드시 get_labber_subject_card RPC 결과만 사용한다(테이블 직접 조회/조합 금지).
       // 비로그인도 조회 가능. 실패/SUBJECT 없음이면 null → 카드 자체를 숨기고 에러 문구는 노출하지 않는다.
       let labberSubjectCard = null;
+      let environments = [];
+      if (isLabberChar && user) {
+        try {
+          const { data, error } = await sb.from('labber_character_decor')
+            .select('decos').eq('character_id', c.id).maybeSingle();
+          if (error) throw error;
+          if (Array.isArray(data?.decos)) {
+            environments = data.decos.filter(name => typeof name === 'string' && name.trim());
+          }
+        } catch (err) {
+          console.warn('[LABBER] 배양환경 조회 실패', err.message);
+        }
+      }
       if (isLabberChar) {
         try {
           const { data: cardData, error: cardErr } = await sb.rpc('get_labber_subject_card', { p_character_id: c.id });
@@ -2857,6 +2870,13 @@
                 }).join('');
               return rows ? `<div class="char-info-divider"></div>${rows}` : '';
             })()}
+
+            ${environments.length ? `
+            <div class="char-info-divider"></div>
+            <section>
+              <p class="char-info-label" style="margin-bottom:6px; font-weight:700;">배양환경</p>
+              ${environments.map(name => `<p style="margin:4px 0; overflow-wrap:anywhere;">${escapeHtml(name)}</p>`).join('')}
+            </section>` : ''}
 
             ${(() => {
               // SUBJECT 육성 카드(개별 SUBJECT 기록) — 위 정보 목록의 SUBJECT 특성 행(디자인 정보)과는 별개로 함께 표시.

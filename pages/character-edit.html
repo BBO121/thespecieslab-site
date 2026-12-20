@@ -304,6 +304,10 @@
               <p class="form-label" style="margin-bottom:14px;">개체 항목</p>
               <div id="customFieldInputs"></div>
             </div>
+            <section id="labberEnvironments" class="form-group" hidden>
+              <p class="form-label">배양환경</p>
+              <div style="white-space:pre-line; overflow-wrap:anywhere;"></div>
+            </section>
 
             <!-- 분류 -->
             <div class="form-group">
@@ -1406,6 +1410,21 @@
 
       originalOwnerUserId = c.owner_user_id || null;
       await Promise.all([loadUsers(c.owner_nickname, c.owner_contact, c.owner_is_offsite), loadCustomFields(c.species_name, c.custom_field_values), loadExistingCategories(c.species_name), loadSpeciesSteps(spData?.id)]);
+      if (editRole !== 'owner' && typeof LABBER_SPECIES_ID !== 'undefined' && spData?.id === LABBER_SPECIES_ID) {
+        try {
+          const { data, error } = await sb.from('labber_character_decor')
+            .select('decos').eq('character_id', c.id).maybeSingle();
+          if (error) throw error;
+          const names = Array.isArray(data?.decos) ? data.decos.filter(name => typeof name === 'string' && name.trim()) : [];
+          if (names.length) {
+            const section = document.getElementById('labberEnvironments');
+            section.querySelector('div').textContent = names.join('\n');
+            section.hidden = false;
+          }
+        } catch (err) {
+          console.warn('[LABBER] 배양환경 조회 실패', err.message);
+        }
+      }
 
       renderExistingSections(c.char_sections || []);
       applyFieldPermissions(editRole);

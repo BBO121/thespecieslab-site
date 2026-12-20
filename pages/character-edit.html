@@ -2201,10 +2201,14 @@
     }
 
     // ── 크롭 모달 (대표 이미지 / 우선순위 종족의 성장 Step 이미지 공용) ──────────────────────
+    function labberImageOptions() {
+      return currentSpeciesId === LABBER_SPECIES_ID ? { keepAlpha: true } : undefined;
+    }
+
     async function confirmCrop() {
       const errorEl = document.getElementById('editError');
       try {
-        const blob = await cropToBlob(cropperInstance, 600, 0.85);
+        const blob = await cropToBlob(cropperInstance, 600, 0.85, blobMayHaveAlpha(cropTargetStep === null ? selectedMainFile : stepFiles[cropTargetStep]) ? labberImageOptions() : undefined);
         if (cropTargetStep === null) pendingThumbnailBlob = blob;
         else stepThumbnailBlobs[cropTargetStep] = blob;
         showThumbPreview(blob);
@@ -2217,7 +2221,7 @@
       if (!targetFile) return;
       const errorEl = document.getElementById('editError');
       try {
-        const blob = await autoCenterCropToBlob(targetFile, 3/4, 600, 0.85);
+        const blob = await autoCenterCropToBlob(targetFile, 3/4, 600, 0.85, labberImageOptions());
         if (cropTargetStep === null) pendingThumbnailBlob = blob;
         else stepThumbnailBlobs[cropTargetStep] = blob;
         showThumbPreview(blob);
@@ -2397,12 +2401,12 @@
         if (file) {
           const ts    = Date.now();
           const isGif = file.type === 'image/gif';
-          const ext   = isGif ? 'gif' : 'jpg';
-          const blob  = await compressImage(file);
+          const blob  = await compressImage(file, 1200, 0.82, labberImageOptions());
+          const ext   = imageExtOfBlob(blob);
 
           // 원본 저장
           const origName = `${ts}_orig.${ext}`;
-          const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: isGif ? 'image/gif' : 'image/jpeg' });
+          const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: blob.type });
           if (origErr) throw new Error(`원본 이미지 업로드에 실패했어요. (${origErr.message})`);
           newOriginalUrl = sb.storage.from('images').getPublicUrl(origName).data.publicUrl;
 
@@ -2411,18 +2415,18 @@
             image_url = newOriginalUrl;
           } else {
             // 워터마크 합성 후 저장
-            const wmBlob   = await applyWatermark(blob, wmSrc);
-            const mainName = `${ts}.jpg`;
-            const { error: mainErr } = await sb.storage.from('images').upload(mainName, wmBlob, { contentType: 'image/jpeg' });
+            const wmBlob   = await applyWatermark(blob, wmSrc, labberImageOptions());
+            const mainName = `${ts}.${imageExtOfBlob(wmBlob)}`;
+            const { error: mainErr } = await sb.storage.from('images').upload(mainName, wmBlob, { contentType: wmBlob.type });
             if (mainErr) throw new Error(`메인 이미지 업로드에 실패했어요. (${mainErr.message})`);
             image_url = sb.storage.from('images').getPublicUrl(mainName).data.publicUrl;
             newWatermarkType = userWatermarkUrl ? 'personal' : 'lab_black';
           }
 
           // 썸네일 (워터마크 없음 — 첫 프레임 크롭)
-          const thumbBlob = pendingThumbnailBlob || await autoCenterCropToBlob(file, 3/4, 600, 0.85);
-          const thumbName = `${ts}_thumb.jpg`;
-          const { error: thumbErr } = await sb.storage.from('images').upload(thumbName, thumbBlob, { contentType: 'image/jpeg' });
+          const thumbBlob = pendingThumbnailBlob || await autoCenterCropToBlob(file, 3/4, 600, 0.85, labberImageOptions());
+          const thumbName = `${ts}_thumb.${imageExtOfBlob(thumbBlob)}`;
+          const { error: thumbErr } = await sb.storage.from('images').upload(thumbName, thumbBlob, { contentType: thumbBlob.type });
           if (thumbErr) throw new Error(`썸네일 업로드에 실패했어요. (${thumbErr.message})`);
           thumbnail_url = sb.storage.from('images').getPublicUrl(thumbName).data.publicUrl;
         }
@@ -2444,13 +2448,13 @@
         for (const f of newExtraFiles.filter(f => f !== null)) {
           const ts    = Date.now();
           const isGif = f.type === 'image/gif';
-          const ext   = isGif ? 'gif' : 'jpg';
           const rnd   = Math.random().toString(36).slice(2);
-          const blob  = await compressImage(f);
+          const blob  = await compressImage(f, 1200, 0.82, labberImageOptions());
+          const ext   = imageExtOfBlob(blob);
 
           // 원본 저장
           const origName = `${ts}_extra_orig_${rnd}.${ext}`;
-          const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: isGif ? 'image/gif' : 'image/jpeg' });
+          const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: blob.type });
           if (origErr) throw new Error(`추가 이미지 원본 업로드에 실패했어요. (${f.name}: ${origErr.message})`);
           const origUrl = sb.storage.from('images').getPublicUrl(origName).data.publicUrl;
           uploadedNewOriginal.push(origUrl);
@@ -2460,9 +2464,9 @@
             uploadedNew.push(origUrl);
           } else {
             // 워터마크 적용본 저장
-            const wmBlob   = await applyWatermark(blob, wmSrc);
-            const fileName = `${ts}_extra_${rnd}.jpg`;
-            const { error: uploadError } = await sb.storage.from('images').upload(fileName, wmBlob, { contentType: 'image/jpeg' });
+            const wmBlob   = await applyWatermark(blob, wmSrc, labberImageOptions());
+            const fileName = `${ts}_extra_${rnd}.${imageExtOfBlob(wmBlob)}`;
+            const { error: uploadError } = await sb.storage.from('images').upload(fileName, wmBlob, { contentType: wmBlob.type });
             if (uploadError) throw new Error(`추가 이미지 업로드에 실패했어요. (${f.name}: ${uploadError.message})`);
             uploadedNew.push(sb.storage.from('images').getPublicUrl(fileName).data.publicUrl);
             newWatermarkType = userWatermarkUrl ? 'personal' : 'lab_black';
@@ -2492,11 +2496,11 @@
           try {
             const ts    = Date.now();
             const isGif = stepFile.type === 'image/gif';
-            const ext   = isGif ? 'gif' : 'jpg';
-            const blob  = await compressImage(stepFile);
+            const blob  = await compressImage(stepFile, 1200, 0.82, labberImageOptions());
+            const ext   = imageExtOfBlob(blob);
 
             const origName = `${ts}_step${stepOrder}_orig.${ext}`;
-            const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: isGif ? 'image/gif' : 'image/jpeg' });
+            const { error: origErr } = await sb.storage.from('images').upload(origName, blob, { contentType: blob.type });
             if (origErr) throw new Error(`원본 업로드 실패 (${origErr.message})`);
             uploadedNames.push(origName);
             const stepOriginalUrl = sb.storage.from('images').getPublicUrl(origName).data.publicUrl;
@@ -2505,9 +2509,9 @@
             if (isGif) {
               stepImageUrl = stepOriginalUrl;
             } else {
-              const wmBlob   = await applyWatermark(blob, wmSrc);
-              const mainName = `${ts}_step${stepOrder}.jpg`;
-              const { error: mainErr } = await sb.storage.from('images').upload(mainName, wmBlob, { contentType: 'image/jpeg' });
+              const wmBlob   = await applyWatermark(blob, wmSrc, labberImageOptions());
+              const mainName = `${ts}_step${stepOrder}.${imageExtOfBlob(wmBlob)}`;
+              const { error: mainErr } = await sb.storage.from('images').upload(mainName, wmBlob, { contentType: wmBlob.type });
               if (mainErr) throw new Error(`워터마크 이미지 업로드 실패 (${mainErr.message})`);
               uploadedNames.push(mainName);
               stepImageUrl = sb.storage.from('images').getPublicUrl(mainName).data.publicUrl;
@@ -2516,9 +2520,9 @@
 
             let stepThumbUrl = null;
             if (usesStepPriority) {
-              const thumbBlob = stepThumbnailBlobs[stepOrder] || await autoCenterCropToBlob(stepFile, 3/4, 600, 0.85);
-              const thumbName = `${ts}_step${stepOrder}_thumb.jpg`;
-              const { error: thumbErr } = await sb.storage.from('images').upload(thumbName, thumbBlob, { contentType: 'image/jpeg' });
+              const thumbBlob = stepThumbnailBlobs[stepOrder] || await autoCenterCropToBlob(stepFile, 3/4, 600, 0.85, labberImageOptions());
+              const thumbName = `${ts}_step${stepOrder}_thumb.${imageExtOfBlob(thumbBlob)}`;
+              const { error: thumbErr } = await sb.storage.from('images').upload(thumbName, thumbBlob, { contentType: thumbBlob.type });
               if (thumbErr) throw new Error(`썸네일 업로드 실패 (${thumbErr.message})`);
               uploadedNames.push(thumbName);
               stepThumbUrl = sb.storage.from('images').getPublicUrl(thumbName).data.publicUrl;

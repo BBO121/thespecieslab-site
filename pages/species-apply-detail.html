@@ -433,9 +433,7 @@
             .then(({ error }) => { if (error) console.warn('[admin_checked_at 갱신 실패]', error.message); });
         }
       } else if (data.user_id === user.id) {
-        if (!data.answer) {
-          document.getElementById('deleteBtn').style.display = 'inline-flex';
-        }
+        // 삭제는 관리자만 가능(RLS species_applications_delete_staff) → 신청자에게는 삭제 버튼을 보여주지 않는다
         if (data.status === '접수됨' || data.status === '검토중') {
           const editBtn = document.getElementById('editBtn');
           editBtn.href = `species-apply-write.html?id=${encodeURIComponent(currentId)}`;
@@ -591,8 +589,9 @@
 
     async function deleteApply() {
       if (!confirm('정말 삭제할까요?')) return;
-      const { error } = await sb.from('species_applications').delete().eq('id', currentId);
-      if (error) { alert('삭제에 실패했어요.'); return; }
+      // RLS 로 거부되면 오류 없이 0건 삭제되므로 실제 삭제된 행을 확인한다
+      const { data: deleted, error } = await sb.from('species_applications').delete().eq('id', currentId).select('id');
+      if (error || !deleted?.length) { alert('삭제에 실패했어요.'); return; }
       await purgeApplyAttachments(currentId);
       window.location.href = 'species-apply.html';
     }

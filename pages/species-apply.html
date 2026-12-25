@@ -34,6 +34,9 @@
     .spa-mode-badge--character { background:var(--sky-light); color:var(--sky-deep); }
     .spa-mode-badge--worldview { background:#ede9fe; color:#6d28d9; }
     .spa-mode-badge--legacy { background:var(--white); color:var(--text-mute); border:1px solid var(--border); }
+    .spa-rev-badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+    .spa-rev-badge--requested { background:#fff7ed; color:#c2410c; }
+    .spa-rev-badge--resubmitted { background:#fef3c7; color:#92400e; }
     @media (max-width: 767px) {
       .spa-guide { padding:16px; }
       .spa-guide-cards { grid-template-columns:1fr; }
@@ -138,6 +141,22 @@
     function applyModeBadgeHtml(mode) {
       const [label, cls] = APPLY_MODE_BADGE[mode] || ['기존 신청', 'spa-mode-badge--legacy'];
       return `<span class="spa-mode-badge ${cls}">${label}</span>`;
+    }
+
+    // 보완 요청 흐름: requested(수정 기다림) / resubmitted(신청자가 다시 제출 → 재검토)
+    const tsOf = v => (v ? new Date(v).getTime() : 0);
+    function revisionState(app) {
+      if (!['접수됨', '검토중'].includes(app.status) || !app.answered_at) return null;
+      if (tsOf(app.applicant_updated_at) > tsOf(app.answered_at)) return 'resubmitted';
+      return app.status === '검토중' ? 'requested' : null;
+    }
+    function revisionBadgeHtml(app) {
+      const st = revisionState(app);
+      if (!st) return '';
+      const label = st === 'resubmitted'
+        ? (isAdminUser ? '다시 제출됨' : '다시 제출함')
+        : (isAdminUser ? '보완 요청 중' : '수정 필요');
+      return `<span class="spa-rev-badge spa-rev-badge--${st}">${label}</span>`;
     }
 
     let isAdminUser = false;
@@ -253,6 +272,7 @@
             <div class="notice-header-left" style="gap:8px;">
               <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;${statusStyle}">${escapeHtml(item.status || '접수됨')}</span>
               ${applyModeBadgeHtml(item.apply_mode)}
+              ${revisionBadgeHtml(item)}
               <span class="notice-title">${escapeHtml(item.species_name || '')}</span>
               ${isAdminUser ? `<span style="font-size:12px;color:var(--text-mute);">${escapeHtml(idToNick[item.user_id] || item.nickname || '')}</span>` : ''}
             </div>

@@ -47,6 +47,9 @@
     .spa-picker-busy { font-size:12px; color:var(--sky-dark); margin-top:6px; }
     .spa-picker-busy:empty { display:none; }
     .spa-legacy-note { font-size:12px; color:var(--text-sub); margin-bottom:10px; }
+    .spa-revision-box { background:#fff7ed; border:1px solid #fdba74; border-radius:var(--radius); padding:14px 16px; margin-bottom:24px; color:#9a3412; font-size:13px; line-height:1.7; word-break:keep-all; }
+    .spa-revision-box strong { display:block; font-size:14px; margin-bottom:6px; }
+    .spa-revision-text { white-space:pre-wrap; word-break:break-word; background:var(--white); border:1px solid #fed7aa; border-radius:8px; padding:10px 12px; color:var(--text); margin-top:6px; }
     @media (max-width: 767px) {
       .spa-mode-options { grid-template-columns:1fr; }
       .spa-section { padding:16px 14px; }
@@ -80,6 +83,13 @@
 
         <h1 class="register-title" id="pageTitle">종족주 신청</h1>
         <p style="font-size:13px; color:var(--text-mute); margin-bottom:24px;">작성한 신청은 나와 관리자에게만 보여요.</p>
+
+        <!-- 관리자 보완 요청 (검토중 + 요청 후 아직 다시 제출 전) -->
+        <div class="spa-revision-box" id="revisionBox" hidden>
+          <strong>✏️ 관리자 보완 요청</strong>
+          아래 내용을 확인하고 신청서를 수정해서 다시 제출해주세요. 다시 제출하면 관리자가 다시 검토해요.
+          <div class="spa-revision-text" id="revisionText"></div>
+        </div>
 
         <form class="register-form" id="applyForm" novalidate>
 
@@ -453,6 +463,14 @@
         document.getElementById('pageTitle').textContent = '종족주 신청 수정';
         document.getElementById('speciesName').value = app.species_name || '';
         document.getElementById('submitBtn').textContent = '수정하기';
+
+        // 보완 요청을 받은 상태(검토중 + 요청 이후 아직 수정 전)면 요청 내용을 맨 위에 보여준다
+        const t = v => (v ? new Date(v).getTime() : 0);
+        if (app.status === '검토중' && app.answer && app.answered_at && t(app.applicant_updated_at) <= t(app.answered_at)) {
+          document.getElementById('revisionText').textContent = app.answer;
+          document.getElementById('revisionBox').hidden = false;
+          document.getElementById('submitBtn').textContent = '다시 제출하기';
+        }
         document.getElementById('cancelBtn').href = `species-apply-detail.html?id=${encodeURIComponent(editId)}`;
 
         if (!app.apply_mode) {
@@ -650,7 +668,7 @@
       const speciesName = document.getElementById('speciesName').value.trim();
       const errorEl     = document.getElementById('formError');
       const btn         = document.getElementById('submitBtn');
-      const idleLabel   = editingApp ? '수정하기' : '제출하기';
+      const idleLabel   = btn.textContent;
 
       ['formError', 'nameError', 'modeError', 'settingError', 'characterError'].forEach(clearErr);
 

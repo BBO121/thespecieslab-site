@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/style.css">
   <style>
     /* 종족주 신청 상세 — 신청 방식별 자료 (1225) */
-    .notice-detail-article [hidden] { display:none !important; }
+    #pageContent [hidden] { display:none !important; }   /* 배너·버튼 등 display 지정 요소도 hidden 이면 숨김 */
     .spa-mode-badge { font-size:11px; font-weight:700; padding:2px 10px; border-radius:20px; white-space:nowrap; }
     .spa-mode-badge--character { background:var(--sky-light); color:var(--sky-deep); }
     .spa-mode-badge--worldview { background:#ede9fe; color:#6d28d9; }
@@ -37,8 +37,22 @@
     .spa-link-list span { font-size:13px; color:var(--text-sub); word-break:break-all; }
     .spa-detail-empty { font-size:13px; color:var(--text-mute); }
     #detailImage { cursor:zoom-in; }
+    /* 처리 3버튼 + 보완 요청 흐름 (1225) */
+    .spa-admin-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+    .spa-btn-review { color:#b45309 !important; border-color:#fcd34d !important; background:#fffbeb !important; }
+    .spa-process-state { font-size:13px; line-height:1.6; padding:10px 12px; border-radius:10px; margin-bottom:14px; word-break:keep-all; }
+    .spa-process-state--resubmitted { background:#fffbeb; border:1px solid #fcd34d; color:#92400e; }
+    .spa-process-state--waiting { background:#f8fafc; border:1px solid var(--border); color:var(--text-sub); }
+    .spa-revision-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:16px 0 4px; padding:14px 16px; border-radius:var(--radius); font-size:13px; line-height:1.6; word-break:keep-all; }
+    .spa-revision-banner--need { background:#fff7ed; border:1px solid #fdba74; color:#9a3412; }
+    .spa-revision-banner--sent { background:var(--sky-pale); border:1px solid var(--sky-light); color:var(--sky-deep); }
+    .spa-revision-banner strong { display:block; font-size:14px; margin-bottom:2px; }
+    #answerContent { white-space:pre-wrap; word-break:break-word; }
     @media (max-width: 767px) {
       .spa-detail-block { padding:16px 14px 14px; }
+      .spa-admin-actions { flex-direction:column; }
+      .spa-admin-actions button { width:100%; justify-content:center; }
+      .spa-revision-banner .btn-secondary { width:100%; justify-content:center; }
     }
   </style>
 </head>
@@ -65,6 +79,12 @@
         <div class="notice-detail-nav">
           <span></span>
           <a href="species-apply.html" class="notice-nav-list-btn">목록보기</a>
+        </div>
+
+        <!-- 신청자 안내: 보완 요청 받음 / 다시 제출함 -->
+        <div class="spa-revision-banner" id="revisionBanner" hidden>
+          <div id="revisionBannerText"></div>
+          <a id="revisionEditBtn" href="#" class="btn-secondary" hidden>수정해서 다시 제출</a>
         </div>
 
         <article class="notice-detail-article">
@@ -126,7 +146,7 @@
         <!-- 관리자 답변 표시 -->
         <div id="answerSection" style="margin-top:32px; display:none;">
           <div style="background:var(--sky-pale); border:1px solid var(--sky-light); border-radius:var(--radius); padding:20px 24px;">
-            <p style="font-size:13px; font-weight:700; color:var(--sky-deep); margin-bottom:12px;">💬 관리자 답변</p>
+            <p id="answerTitle" style="font-size:13px; font-weight:700; color:var(--sky-deep); margin-bottom:12px;">💬 관리자 답변</p>
             <div id="answerContent" class="notice-detail-content" style="color:var(--text);"></div>
             <p id="answerDate" style="font-size:12px; color:var(--text-mute); margin-top:10px;"></p>
           </div>
@@ -136,29 +156,23 @@
         <div id="adminAnswerForm" style="margin-top:32px; display:none;">
           <div style="background:var(--sky-pale); border:1px solid var(--sky-light); border-radius:var(--radius); padding:20px 24px;">
             <p style="font-size:13px; font-weight:700; color:var(--sky-deep); margin-bottom:16px;">신청 처리</p>
+            <p class="spa-process-state" id="adminProcessState" hidden></p>
 
-            <div class="form-group" style="margin-bottom:12px;">
-              <label class="form-label" style="margin-bottom:6px; display:block;">상태 변경</label>
-              <select id="statusSelect" class="form-input" style="width:160px;">
-                <option value="접수됨">접수됨</option>
-                <option value="검토중">검토중</option>
-                <option value="승인됨">승인됨</option>
-                <option value="반려됨">반려됨</option>
-              </select>
+            <div id="adminActionArea">
+              <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label" for="answerInput" style="margin-bottom:6px; display:block;">답변 내용 <span style="font-weight:400; color:var(--text-mute); font-size:12px;">(검토·반려 시 필수)</span></label>
+                <textarea id="answerInput" class="form-textarea" rows="4" placeholder="승인은 비워두면 기본 안내 문구가 전달돼요. 검토(보완 요청)·반려는 신청자에게 전달할 내용을 입력해주세요."></textarea>
+              </div>
+
+              <p class="auth-error" id="answerError"></p>
+
+              <div class="spa-admin-actions">
+                <button type="button" class="btn-secondary" id="approveBtn" onclick="approveApplication()" style="background:#166534; border-color:#166534;">✓ 승인 + 종족주 권한 부여</button>
+                <button type="button" class="btn-ghost spa-btn-review" id="reviewBtn" onclick="requestRevision()">↺ 검토 (보완 요청)</button>
+                <button type="button" class="btn-ghost" id="rejectBtn" onclick="rejectApplication()" style="color:#ef4444; border-color:#fca5a5;">✗ 반려</button>
+              </div>
             </div>
-
-            <div class="form-group" style="margin-bottom:16px;">
-              <label class="form-label" style="margin-bottom:6px; display:block;">답변 내용</label>
-              <textarea id="answerInput" class="form-textarea" rows="4" placeholder="신청자에게 전달할 답변을 입력하세요"></textarea>
-            </div>
-
-            <p class="auth-error" id="answerError"></p>
-
-            <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
-              <button class="btn-ghost" onclick="saveAnswer()">답변 저장</button>
-              <button class="btn-secondary" id="approveBtn" onclick="approveApplication()" style="background:#166534; border-color:#166534;">✓ 승인 + 권한 부여</button>
-              <button class="btn-ghost" id="rejectBtn" onclick="rejectApplication()" style="color:#ef4444; border-color:#fca5a5;">✗ 반려</button>
-            </div>
+            <p id="adminDoneNote" style="font-size:13px; color:var(--text-sub);" hidden></p>
           </div>
         </div>
 
@@ -199,6 +213,18 @@
     let applicantUserId = null;
     let adminNickname = null;
     let applySpeciesName = '';
+
+    // ── 보완 요청 흐름 (1225) ──────────────────────────────
+    // 검토(보완 요청) = status '검토중' + 답변(요청 내용) + answered_at. 신청자는 검토중에서도 수정 가능.
+    // 신청자가 answered_at 이후에 수정하면(applicant_updated_at > answered_at) "다시 제출됨" → 관리자가 다시 검토.
+    const tsOf = v => (v ? new Date(v).getTime() : 0);
+    function revisionState(app) {
+      if (!['접수됨', '검토중'].includes(app.status) || !app.answered_at) return null;
+      if (tsOf(app.applicant_updated_at) > tsOf(app.answered_at)) return 'resubmitted';
+      return app.status === '검토중' ? 'requested' : null;
+    }
+    const fmtDate = v => new Date(v).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' })
+      .replace(/\. /g, '.').replace(/\.$/, '');
 
     // ── 신청 방식 자료 (1225) ─────────────────────────────
     const APPLY_ATTACH_BUCKET = 'species-apply-attachments';
@@ -360,9 +386,12 @@
         document.getElementById('linkSection').style.display = 'block';
       }
 
+      const revState = revisionState(data);
+
       // 관리자 답변
       if (data.answer) {
-        document.getElementById('answerContent').innerHTML = data.answer.replace(/\n/g, '<br>');
+        document.getElementById('answerContent').textContent = data.answer;
+        if (revState === 'requested') document.getElementById('answerTitle').textContent = '✏️ 보완 요청';
         if (data.answered_at) {
           const aDate = new Date(data.answered_at).toLocaleDateString('ko-KR', {
             year: 'numeric', month: '2-digit', day: '2-digit'
@@ -374,13 +403,23 @@
 
       if (isAdminUser) {
         document.getElementById('adminAnswerForm').style.display = 'block';
-        document.getElementById('statusSelect').value = data.status || '접수됨';
-        if (data.answer) document.getElementById('answerInput').value = data.answer;
         document.getElementById('deleteBtn').style.display = 'inline-flex';
-        // 이미 승인/반려된 경우 버튼 숨김
+        // 이미 승인/반려된 신청은 처리 버튼 대신 안내만
         if (data.status === '승인됨' || data.status === '반려됨') {
-          document.getElementById('approveBtn').style.display = 'none';
-          document.getElementById('rejectBtn').style.display  = 'none';
+          document.getElementById('adminActionArea').hidden = true;
+          const done = document.getElementById('adminDoneNote');
+          done.textContent = `이미 처리가 끝난 신청이에요. (${data.status})`;
+          done.hidden = false;
+        }
+        const stateEl = document.getElementById('adminProcessState');
+        if (revState === 'resubmitted') {
+          stateEl.textContent = `🔁 신청자가 ${fmtDate(data.applicant_updated_at)}에 수정해서 다시 제출했어요. 내용을 다시 검토해주세요.`;
+          stateEl.className = 'spa-process-state spa-process-state--resubmitted';
+          stateEl.hidden = false;
+        } else if (revState === 'requested') {
+          stateEl.textContent = `${fmtDate(data.answered_at)}에 보완을 요청했어요. 신청자의 수정을 기다리는 중이에요.`;
+          stateEl.className = 'spa-process-state spa-process-state--waiting';
+          stateEl.hidden = false;
         }
 
         // 관리자가 이 신청 상세를 열람했다면 "확인함" 처리
@@ -399,8 +438,24 @@
         }
         if (data.status === '접수됨' || data.status === '검토중') {
           const editBtn = document.getElementById('editBtn');
-          editBtn.href = `species-apply-write.html?id=${currentId}`;
+          editBtn.href = `species-apply-write.html?id=${encodeURIComponent(currentId)}`;
           editBtn.style.display = 'inline-flex';
+          if (revState === 'requested') editBtn.textContent = '수정해서 다시 제출';
+        }
+        const banner = document.getElementById('revisionBanner');
+        if (revState === 'requested') {
+          banner.className = 'spa-revision-banner spa-revision-banner--need';
+          document.getElementById('revisionBannerText').innerHTML =
+            '<strong>관리자가 보완을 요청했어요.</strong>아래 보완 요청 내용을 확인하고 신청서를 수정해 다시 제출해주세요.';
+          const b = document.getElementById('revisionEditBtn');
+          b.href = `species-apply-write.html?id=${encodeURIComponent(currentId)}`;
+          b.hidden = false;
+          banner.hidden = false;
+        } else if (revState === 'resubmitted') {
+          banner.className = 'spa-revision-banner spa-revision-banner--sent';
+          document.getElementById('revisionBannerText').innerHTML =
+            '<strong>수정한 신청을 다시 제출했어요.</strong>관리자가 다시 검토할 예정이에요.';
+          banner.hidden = false;
         }
       }
 
@@ -408,27 +463,43 @@
       document.getElementById('pageContent').style.display = 'block';
     }
 
-    async function saveAnswer() {
-      const answer   = document.getElementById('answerInput').value.trim();
-      const status   = document.getElementById('statusSelect').value;
-      const errorEl  = document.getElementById('answerError');
+    // 검토(보완 요청): 상태 검토중 + 요청 내용 → 신청자가 수정해 다시 제출 → 관리자 재검토
+    async function requestRevision() {
+      const answer  = document.getElementById('answerInput').value.trim();
+      const errorEl = document.getElementById('answerError');
       errorEl.textContent = '';
-      if (!answer) { errorEl.textContent = '답변 내용을 입력해주세요.'; return; }
+      if (!answer) { errorEl.textContent = '보완 요청 내용을 먼저 입력해주세요.'; return; }
+      if (!confirm('신청자에게 보완을 요청할까요?\n신청자가 내용을 수정해서 다시 제출할 수 있어요.')) return;
 
+      const btn = document.getElementById('reviewBtn');
+      btn.disabled = true;
+      btn.textContent = '처리 중...';
+      const now = new Date().toISOString();
       const { error } = await sb.from('species_applications').update({
-        answer, status,
+        status: '검토중', answer,
         answered_by: adminNickname,
-        answered_at: new Date().toISOString(),
+        answered_at: now,
+        admin_checked_at: now,
       }).eq('id', currentId);
 
-      if (error) { errorEl.textContent = `저장에 실패했어요. (${error.message})`; return; }
+      if (error) {
+        errorEl.textContent = `저장에 실패했어요. (${error.message})`;
+        btn.disabled = false;
+        btn.textContent = '↺ 검토 (보완 요청)';
+        return;
+      }
 
       await sb.from('notifications').insert({
         user_nickname: applicantNickname,
         type: 'apply_answer',
-        message: `종족주 신청에 답변이 등록됐어요. (상태: ${status})`,
+        message: '종족주 신청에 보완 요청이 등록됐어요. 내용을 확인하고 신청서를 수정해 다시 제출해주세요.',
         link: `species-apply-detail.html?id=${currentId}`,
         is_read: false,
+      });
+
+      await logAdminAction('species_apply_review', 'species_apply', currentId, applySpeciesName, {
+        species_name: applySpeciesName,
+        applicant:    applicantNickname,
       });
 
       window.location.reload();
@@ -445,7 +516,6 @@
         applicationId: currentId,
         applicantNickname,
         applicantUserId,
-        status: document.getElementById('statusSelect')?.value,
       });
 
       try {
@@ -487,7 +557,7 @@
         console.error('[approveApplication] 오류:', err);
         alert(`승인 처리 중 오류가 발생했어요.\n${err.message}`);
       } finally {
-        btn.textContent = '✓ 승인 + 권한 부여';
+        btn.textContent = '✓ 승인 + 종족주 권한 부여';
         btn.disabled = false;
       }
     }

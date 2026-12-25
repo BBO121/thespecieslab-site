@@ -16,6 +16,30 @@
   <meta name="robots" content="noindex, nofollow">
   <title>종족주 신청 — 종족연구소</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* 종족주 신청 안내 + 신청 방식 배지 (1225) */
+    .spa-guide { background:var(--sky-pale); border:1px solid var(--sky-light); border-radius:var(--radius); padding:20px 22px; margin-bottom:24px; }
+    .spa-guide-title { font-size:16px; font-weight:700; color:var(--sky-deep); margin-bottom:8px; }
+    .spa-guide-desc { font-size:14px; line-height:1.7; color:var(--text); word-break:keep-all; margin-bottom:14px; }
+    .spa-guide-cards { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+    .spa-guide-card { background:var(--white); border:1px solid var(--sky-light); border-radius:12px; padding:16px; }
+    .spa-guide-chip { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; background:var(--sky-light); color:var(--sky-deep); margin-bottom:8px; }
+    .spa-guide-card-title { font-size:15px; font-weight:700; color:var(--text); margin-bottom:4px; }
+    .spa-guide-card-req { font-size:13px; font-weight:700; color:var(--sky-dark); margin-bottom:6px; }
+    .spa-guide-card-desc { font-size:13px; line-height:1.6; color:var(--text-sub); word-break:keep-all; }
+    .spa-guide-notes { margin:14px 0 0; padding:0; list-style:none; }
+    .spa-guide-notes li { position:relative; padding-left:12px; font-size:12px; line-height:1.7; color:var(--text-sub); word-break:keep-all; }
+    .spa-guide-notes li::before { content:''; position:absolute; left:2px; top:10px; width:4px; height:4px; border-radius:50%; background:var(--sky); }
+    .spa-mode-badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+    .spa-mode-badge--character { background:var(--sky-light); color:var(--sky-deep); }
+    .spa-mode-badge--worldview { background:#ede9fe; color:#6d28d9; }
+    .spa-mode-badge--legacy { background:var(--white); color:var(--text-mute); border:1px solid var(--border); }
+    @media (max-width: 767px) {
+      .spa-guide { padding:16px; }
+      .spa-guide-cards { grid-template-columns:1fr; }
+      #applyList .notice-header-left { flex-wrap:wrap; row-gap:4px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -44,6 +68,31 @@
             <a href="species-apply-write.html" class="btn-secondary" id="writeBtn">신청하기</a>
           </div>
         </div>
+
+        <!-- 종족주 신청 안내 (1225) — 신청 내역 유무와 관계없이 항상 표시 -->
+        <section class="spa-guide" id="applyGuide" aria-labelledby="applyGuideTitle">
+          <h2 class="spa-guide-title" id="applyGuideTitle">종족주 신청 안내</h2>
+          <p class="spa-guide-desc">종족연구소에 자신만의 종족을 등록하고 관리하고 싶으신가요?<br>아래 두 가지 조건 중 한 가지 이상을 충족하면 종족주 신청이 가능해요.</p>
+          <div class="spa-guide-cards">
+            <div class="spa-guide-card">
+              <span class="spa-guide-chip">조건 1</span>
+              <p class="spa-guide-card-title">개체 기반 신청</p>
+              <p class="spa-guide-card-req">개체 3마리 이상</p>
+              <p class="spa-guide-card-desc">해당 종족에 속하는 서로 다른 개체 3마리 이상을 확인할 수 있어야 해요.</p>
+            </div>
+            <div class="spa-guide-card">
+              <span class="spa-guide-chip">조건 2</span>
+              <p class="spa-guide-card-title">세계관 기반 신청</p>
+              <p class="spa-guide-card-req">상세한 종족 설정 + 개체 1마리 이상</p>
+              <p class="spa-guide-card-desc">종족의 고유한 특징과 세계관을 확인할 수 있는 상세한 설정이 필요해요.</p>
+            </div>
+          </div>
+          <ul class="spa-guide-notes">
+            <li>제출해 주신 자료는 관리자가 확인한 후 승인 여부를 결정해요.</li>
+            <li>신청 조건을 충족하더라도 제출 자료가 부족한 경우 반려될 수 있어요.</li>
+            <li>신청 내용은 신청자와 관리자에게만 공개돼요.</li>
+          </ul>
+        </section>
 
         <div class="shop-tab-row" id="statusTabRow" style="display:none;"></div>
 
@@ -80,6 +129,16 @@
       '승인됨': 'background:#dcfce7;color:#166534',
       '반려됨': 'background:#fee2e2;color:#dc2626',
     };
+
+    // 신청 방식 배지 (apply_mode 없음 = 1225 이전 기존 신청)
+    const APPLY_MODE_BADGE = {
+      character: ['개체 기반', 'spa-mode-badge--character'],
+      worldview: ['세계관 기반', 'spa-mode-badge--worldview'],
+    };
+    function applyModeBadgeHtml(mode) {
+      const [label, cls] = APPLY_MODE_BADGE[mode] || ['기존 신청', 'spa-mode-badge--legacy'];
+      return `<span class="spa-mode-badge ${cls}">${label}</span>`;
+    }
 
     let isAdminUser = false;
     let idToNick = {};
@@ -190,11 +249,12 @@
         }).replace(/\. /g, '.').replace(/\.$/, '');
         const statusStyle = STATUS_STYLE[item.status] || STATUS_STYLE['접수됨'];
         return `
-          <a class="notice-item" href="species-apply-detail.html?id=${item.id}">
+          <a class="notice-item" href="species-apply-detail.html?id=${encodeURIComponent(item.id)}">
             <div class="notice-header-left" style="gap:8px;">
-              <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;${statusStyle}">${item.status || '접수됨'}</span>
-              <span class="notice-title">${item.species_name}</span>
-              ${isAdminUser ? `<span style="font-size:12px;color:var(--text-mute);">${idToNick[item.user_id] || item.nickname}</span>` : ''}
+              <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;${statusStyle}">${escapeHtml(item.status || '접수됨')}</span>
+              ${applyModeBadgeHtml(item.apply_mode)}
+              <span class="notice-title">${escapeHtml(item.species_name || '')}</span>
+              ${isAdminUser ? `<span style="font-size:12px;color:var(--text-mute);">${escapeHtml(idToNick[item.user_id] || item.nickname || '')}</span>` : ''}
             </div>
             <div class="notice-header-right">
               <span class="notice-date">${date}</span>

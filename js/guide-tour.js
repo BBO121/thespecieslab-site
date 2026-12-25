@@ -30,7 +30,7 @@ const GUIDE_CATEGORIES = [
         page:       'species-apply-write.html',
         selector:   '#speciesName',
         title:      '신청 내용 입력',
-        desc:       '보유한 종족의 이름과 이미지 또는 링크를 입력해주세요.',
+        desc:       '보유한 종족의 이름을 입력하고 신청 방식(개체 기반 / 세계관 기반)을 선택한 뒤 자료를 제출해주세요.',
         tooltipPos: 'bottom',
       },
       {

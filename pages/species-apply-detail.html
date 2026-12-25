@@ -16,6 +16,31 @@
   <meta name="robots" content="noindex, nofollow">
   <title>종족주 신청 상세 — 종족연구소</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* 종족주 신청 상세 — 신청 방식별 자료 (1225) */
+    .notice-detail-article [hidden] { display:none !important; }
+    .spa-mode-badge { font-size:11px; font-weight:700; padding:2px 10px; border-radius:20px; white-space:nowrap; }
+    .spa-mode-badge--character { background:var(--sky-light); color:var(--sky-deep); }
+    .spa-mode-badge--worldview { background:#ede9fe; color:#6d28d9; }
+    .spa-mode-badge--legacy { background:var(--white); color:var(--text-mute); border:1px solid var(--border); }
+    .spa-detail-block { border:1px solid var(--border); border-radius:var(--radius); padding:18px 18px 16px; margin-bottom:16px; }
+    .spa-detail-block-title { font-size:15px; font-weight:700; color:var(--text); display:flex; align-items:center; gap:6px; }
+    .spa-detail-block-title::before { content:''; width:4px; height:15px; border-radius:2px; background:var(--sky); }
+    .spa-detail-sub, .spa-detail-empty { margin-top:14px; }
+    .spa-detail-label { font-size:12px; font-weight:700; color:var(--text-sub); margin:0 0 6px; }
+    .spa-detail-text { font-size:14px; line-height:1.8; color:var(--text); white-space:pre-wrap; word-break:break-word; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px 14px; max-height:480px; overflow:auto; }
+    .spa-detail-sub .sa-detail { margin-top:0; }
+    .spa-link-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+    .spa-link-list a { display:flex; align-items:center; gap:6px; padding:9px 12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; font-size:13px; color:var(--sky-dark); word-break:break-all; text-decoration:none; }
+    .spa-link-list a:hover { border-color:var(--sky); background:var(--sky-pale); }
+    .spa-link-list a::after { content:'↗'; margin-left:auto; flex-shrink:0; color:var(--text-mute); }
+    .spa-link-list span { font-size:13px; color:var(--text-sub); word-break:break-all; }
+    .spa-detail-empty { font-size:13px; color:var(--text-mute); }
+    #detailImage { cursor:zoom-in; }
+    @media (max-width: 767px) {
+      .spa-detail-block { padding:16px 14px 14px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -47,6 +72,7 @@
           <div>
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
               <span id="detailStatus" style="font-size:11px;font-weight:700;padding:2px 10px;border-radius:20px;"></span>
+              <span id="detailMode" class="spa-mode-badge"></span>
             </div>
             <h1 id="detailTitle" class="notice-detail-title"></h1>
             <div class="notice-detail-meta">
@@ -58,9 +84,34 @@
 
           <div class="notice-detail-divider"></div>
 
-          <!-- 참고 이미지 -->
+          <!-- 신청 방식 신청(1225~): 종족 설정 / 개체 자료 구분 -->
+          <section class="spa-detail-block" id="settingBlock" hidden>
+            <h2 class="spa-detail-block-title">종족 설정 및 세계관 자료</h2>
+            <div class="spa-detail-sub" id="settingTextWrap" hidden>
+              <p class="spa-detail-label">직접 작성</p>
+              <div class="spa-detail-text" id="settingTextView"></div>
+            </div>
+            <div class="spa-detail-sub" id="settingImages" hidden></div>
+            <div class="spa-detail-sub" id="settingLinksWrap" hidden>
+              <p class="spa-detail-label">설정 링크</p>
+              <ul class="spa-link-list" id="settingLinkList"></ul>
+            </div>
+            <p class="spa-detail-empty" id="settingEmpty" hidden>제출된 종족 설정 자료가 없어요.</p>
+          </section>
+
+          <section class="spa-detail-block" id="characterBlock" hidden>
+            <h2 class="spa-detail-block-title">개체 자료</h2>
+            <div class="spa-detail-sub" id="characterImages" hidden></div>
+            <div class="spa-detail-sub" id="characterLinksWrap" hidden>
+              <p class="spa-detail-label">개체 링크</p>
+              <ul class="spa-link-list" id="characterLinkList"></ul>
+            </div>
+            <p class="spa-detail-empty" id="characterEmpty" hidden>제출된 개체 자료가 없어요.</p>
+          </section>
+
+          <!-- 참고 이미지 (기존 신청) -->
           <div id="imageSection" style="display:none; margin-bottom:20px;">
-            <img id="detailImage" style="max-width:100%; border-radius:var(--radius); display:block;">
+            <img id="detailImage" alt="신청 참고 이미지" style="max-width:100%; border-radius:var(--radius); display:block;">
           </div>
 
           <!-- 참고 링크 -->
@@ -134,6 +185,7 @@
   <script src="../js/bookmark.js"></script>
   <script src="../js/utils.js"></script>
   <script src="../js/main.js"></script>
+  <script src="../js/support-attachments.js"></script>
   <script>
     const STATUS_STYLE = {
       '접수됨': 'background:#f1f5f9;color:#64748b',
@@ -147,6 +199,102 @@
     let applicantUserId = null;
     let adminNickname = null;
     let applySpeciesName = '';
+
+    // ── 신청 방식 자료 (1225) ─────────────────────────────
+    const APPLY_ATTACH_BUCKET = 'species-apply-attachments';
+    const APPLY_MODE_BADGE = {
+      character: ['개체 기반', 'spa-mode-badge--character'],
+      worldview: ['세계관 기반', 'spa-mode-badge--worldview'],
+    };
+
+    // http(s) 링크만 링크로 열고, 그 외 값은 글자로만 보여준다
+    function safeExternalHref(url) {
+      try {
+        const u = new URL(String(url || '').trim());
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+      } catch (_) { return null; }
+    }
+
+    function renderApplyLinks(listEl, wrapEl, links) {
+      const list = (links || []).filter(Boolean);
+      wrapEl.hidden = list.length === 0;
+      listEl.innerHTML = list.map(link => {
+        const href = safeExternalHref(link);
+        return href
+          ? `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(link)}</a></li>`
+          : `<li><span>${escapeHtml(link)}</span></li>`;
+      }).join('');
+      return list.length;
+    }
+
+    function renderApplyImages(containerEl, label, items) {
+      if (!items.length) { containerEl.hidden = true; return 0; }
+      const viewable = items.map(a => a.url).filter(Boolean);
+      containerEl.hidden = false;
+      containerEl.innerHTML = `
+        <p class="spa-detail-label">${escapeHtml(label)} <span style="color:var(--sky-dark);">${items.length}</span></p>
+        <div class="sa-grid sa-grid--detail">
+          ${items.map((a, i) => a.url
+            ? `<button type="button" class="sa-thumb sa-thumb--view" data-view="${viewable.indexOf(a.url)}" aria-label="${escapeHtml(label)} ${i + 1} 크게 보기">
+                 <img src="${saEsc(a.url)}" alt="${escapeHtml(label)} ${i + 1}" loading="lazy">
+               </button>`
+            : `<div class="sa-thumb"><span class="sa-thumb-failed">이미지를 불러올 수 없어요</span></div>`).join('')}
+        </div>`;
+      containerEl.querySelector('.sa-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-view]');
+        if (btn) openSupportImageViewer(viewable, +btn.dataset.view);
+      });
+      return items.length;
+    }
+
+    async function renderModeMaterials(app) {
+      let attachments = [];
+      const { data, error } = await sb.from('species_application_attachments')
+        .select('id, section, storage_path, sort_order')
+        .eq('application_id', app.id)
+        .order('section').order('sort_order');
+      if (error) console.warn('[신청 첨부] 조회 실패:', error);
+      if (data?.length) {
+        const { data: signed, error: signErr } = await sb.storage.from(APPLY_ATTACH_BUCKET)
+          .createSignedUrls(data.map(a => a.storage_path), 3600);
+        if (signErr) console.warn('[신청 첨부] 서명 URL 발급 실패:', signErr);
+        const urlByPath = new Map((signed || []).filter(s => s.signedUrl && !s.error).map(s => [s.path, s.signedUrl]));
+        attachments = data.map(a => ({ ...a, url: urlByPath.get(a.storage_path) || null }));
+      }
+
+      if (app.apply_mode === 'worldview') {
+        let n = 0;
+        const text = (app.setting_text || '').trim();
+        document.getElementById('settingTextWrap').hidden = !text;
+        document.getElementById('settingTextView').textContent = text;
+        if (text) n++;
+        n += renderApplyImages(document.getElementById('settingImages'), '설정 이미지', attachments.filter(a => a.section === 'setting'));
+        n += renderApplyLinks(document.getElementById('settingLinkList'), document.getElementById('settingLinksWrap'), app.setting_links);
+        document.getElementById('settingEmpty').hidden = n > 0;
+        document.getElementById('settingBlock').hidden = false;
+      }
+
+      let c = 0;
+      c += renderApplyImages(document.getElementById('characterImages'), '개체 이미지', attachments.filter(a => a.section === 'character'));
+      c += renderApplyLinks(document.getElementById('characterLinkList'), document.getElementById('characterLinksWrap'), app.character_links);
+      document.getElementById('characterEmpty').hidden = c > 0;
+      document.getElementById('characterBlock').hidden = false;
+    }
+
+    // 신청 삭제 후: 삭제 대기열의 첨부 파일 정리 (실패해도 삭제 결과에는 영향 없음)
+    async function purgeApplyAttachments(applicationId) {
+      try {
+        const { data, error } = await sb.from('species_application_attachment_purge_queue')
+          .select('storage_path').eq('application_id', applicationId).is('purged_at', null);
+        if (error || !data?.length) return;
+        const paths = data.map(r => r.storage_path);
+        const { error: rmErr } = await sb.storage.from(APPLY_ATTACH_BUCKET).remove(paths);
+        if (rmErr) { console.warn('[신청 첨부] Storage 정리 실패(대기열에 남음):', rmErr); return; }
+        await sb.rpc('mark_species_apply_attachments_purged', { p_paths: paths });
+      } catch (e) {
+        console.warn('[신청 첨부] 삭제 대기열 처리 실패(대기열에 남음):', e);
+      }
+    }
 
     async function initPage() {
       currentId = new URLSearchParams(window.location.search).get('id');
@@ -184,16 +332,30 @@
         year: 'numeric', month: '2-digit', day: '2-digit'
       }).replace(/\. /g, '.').replace(/\.$/, '');
       document.getElementById('detailDate').textContent = date;
-      // 참고 이미지
+
+      // 신청 방식 배지 (apply_mode 없음 = 기존 신청)
+      const [modeLabel, modeCls] = APPLY_MODE_BADGE[data.apply_mode] || ['기존 신청', 'spa-mode-badge--legacy'];
+      const modeEl = document.getElementById('detailMode');
+      modeEl.textContent = modeLabel;
+      modeEl.classList.add(modeCls);
+
+      if (data.apply_mode) {
+        await renderModeMaterials(data);
+      }
+
+      // 참고 이미지 (기존 신청 — 신규 방식 신청은 image_url 이 비어 있음)
       if (data.image_url) {
-        document.getElementById('detailImage').src = data.image_url;
+        const imgEl = document.getElementById('detailImage');
+        imgEl.src = data.image_url;
+        imgEl.onclick = () => openSupportImageViewer([data.image_url], 0);
         document.getElementById('imageSection').style.display = 'block';
       }
 
-      // 참고 링크
+      // 참고 링크 (기존 신청)
       if (data.link) {
         const linkEl = document.getElementById('detailLink');
-        linkEl.href = data.link;
+        const href = safeExternalHref(data.link);
+        if (href) linkEl.href = href; else linkEl.removeAttribute('href');
         linkEl.textContent = data.link;
         document.getElementById('linkSection').style.display = 'block';
       }
@@ -361,6 +523,7 @@
       if (!confirm('정말 삭제할까요?')) return;
       const { error } = await sb.from('species_applications').delete().eq('id', currentId);
       if (error) { alert('삭제에 실패했어요.'); return; }
+      await purgeApplyAttachments(currentId);
       window.location.href = 'species-apply.html';
     }
 

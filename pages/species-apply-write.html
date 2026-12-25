@@ -16,6 +16,42 @@
   <meta name="robots" content="noindex, nofollow">
   <title>종족주 신청하기 — 종족연구소</title>
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* 종족주 신청서 — 신청 방식 + 자료 제출 (1225) */
+    #applyForm [hidden] { display:none !important; }   /* .form-group{display:flex} 가 hidden 속성을 덮지 않도록 */
+    .spa-mode-options { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+    .spa-mode-card { display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border:1.5px solid var(--border); border-radius:12px; background:var(--white); cursor:pointer; transition:border-color .15s, background .15s; }
+    .spa-mode-card:hover { border-color:var(--sky); }
+    .spa-mode-card input { width:18px; height:18px; margin:2px 0 0; flex-shrink:0; accent-color:var(--sky-dark); cursor:pointer; }
+    .spa-mode-card.is-selected { border-color:var(--sky-dark); background:var(--sky-pale); }
+    .spa-mode-card:focus-within { box-shadow:0 0 0 3px var(--sky-light); }
+    .spa-mode-card-title { display:block; font-size:14px; font-weight:700; color:var(--text); margin-bottom:3px; }
+    .spa-mode-card-desc { display:block; font-size:12px; line-height:1.6; color:var(--text-sub); word-break:keep-all; }
+    .spa-mode-empty { font-size:13px; color:var(--text-mute); padding:14px; text-align:center; border:1px dashed var(--border); border-radius:12px; margin-bottom:24px; }
+    .spa-section { border:1px solid var(--border); border-radius:var(--radius); padding:18px 16px; }
+    .spa-section-title { font-size:15px; font-weight:700; color:var(--text); margin-bottom:8px; }
+    .spa-box { font-size:12px; color:var(--text-sub); padding:10px 12px; background:#f8fafc; border-radius:8px; border:1px solid var(--border); line-height:1.7; word-break:keep-all; margin-bottom:12px; }
+    .spa-box strong { color:var(--text); }
+    .spa-box ul { margin:4px 0 6px; padding-left:16px; }
+    .spa-box--note { background:var(--sky-pale); border-color:var(--sky-light); color:var(--sky-deep); }
+    .spa-box--warn { background:#fff7ed; border-color:#fed7aa; color:#9a3412; }
+    .spa-sub-label { display:block; font-size:13px; font-weight:700; color:var(--text); margin:16px 0 6px; }
+    .spa-counter { font-size:11px; color:var(--text-mute); text-align:right; margin-top:4px; }
+    .spa-link-row { display:flex; gap:6px; margin-bottom:6px; }
+    .spa-link-row .form-input { flex:1; min-width:0; }
+    .spa-link-remove { flex-shrink:0; width:40px; border:1px solid var(--border); border-radius:10px; background:var(--white); color:var(--text-mute); font-size:16px; cursor:pointer; }
+    .spa-link-remove:hover { color:#ef4444; border-color:#fca5a5; }
+    .spa-link-add { font-size:12px; padding:6px 12px; }
+    .spa-field-error { font-size:12px; color:#ef4444; margin-top:8px; line-height:1.5; }
+    .spa-field-error:empty { display:none; }
+    .spa-picker-busy { font-size:12px; color:var(--sky-dark); margin-top:6px; }
+    .spa-picker-busy:empty { display:none; }
+    .spa-legacy-note { font-size:12px; color:var(--text-sub); margin-bottom:10px; }
+    @media (max-width: 767px) {
+      .spa-mode-options { grid-template-columns:1fr; }
+      .spa-section { padding:16px 14px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -45,20 +81,96 @@
         <h1 class="register-title" id="pageTitle">종족주 신청</h1>
         <p style="font-size:13px; color:var(--text-mute); margin-bottom:24px;">작성한 신청은 나와 관리자에게만 보여요.</p>
 
-        <form class="register-form" id="applyForm">
+        <form class="register-form" id="applyForm" novalidate>
 
           <!-- 보유한 종족명 -->
           <div class="form-group">
-            <label class="form-label">보유한 종족명 <span class="required">*</span></label>
-            <input type="text" id="speciesName" class="form-input" placeholder="보유 중인 종족 이름을 입력하세요">
+            <label class="form-label" for="speciesName">보유한 종족명 <span class="required">*</span></label>
+            <input type="text" id="speciesName" class="form-input" maxlength="100" placeholder="보유 중인 종족 이름을 입력하세요">
+            <p class="spa-field-error" id="nameError"></p>
           </div>
 
-          <!-- 이미지 또는 링크 -->
-          <div class="form-group">
+          <!-- 신청 방식 (기존 신청 수정 시 숨김) -->
+          <div class="form-group" id="modeGroup">
+            <span class="form-label" id="modeLabel">신청 방식 <span class="required">*</span></span>
+            <div class="spa-mode-options" role="radiogroup" aria-labelledby="modeLabel">
+              <label class="spa-mode-card">
+                <input type="radio" name="applyMode" value="character">
+                <span>
+                  <span class="spa-mode-card-title">개체 기반 신청</span>
+                  <span class="spa-mode-card-desc">개체 3마리 이상을 제출할 수 있어요.</span>
+                </span>
+              </label>
+              <label class="spa-mode-card">
+                <input type="radio" name="applyMode" value="worldview">
+                <span>
+                  <span class="spa-mode-card-title">세계관 기반 신청</span>
+                  <span class="spa-mode-card-desc">상세한 종족 설정과 개체 1마리 이상을 제출할 수 있어요.</span>
+                </span>
+              </label>
+            </div>
+            <p class="spa-field-error" id="modeError"></p>
+          </div>
+
+          <p class="spa-mode-empty" id="modeEmpty">신청 방식을 선택하면 제출할 자료 항목이 표시돼요.</p>
+
+          <!-- 종족 설정 및 세계관 자료 (세계관 기반) -->
+          <div class="form-group spa-section" id="settingSection" hidden>
+            <p class="spa-section-title">종족 설정 및 세계관 자료 <span class="required">*</span></p>
+            <div class="spa-box">
+              <strong>종족만의 고유한 특징과 세계관을 자세하게 소개해주세요.</strong>
+              <ul>
+                <li>종족의 기원 및 탄생 배경</li>
+                <li>외형적 특징 및 공통 요소</li>
+                <li>생태 및 서식 환경</li>
+                <li>고유한 능력이나 특성</li>
+                <li>문화 및 사회 구조</li>
+                <li>종족만의 세계관과 설정</li>
+              </ul>
+              위 예시는 참고용이에요. 모든 항목을 작성하지 않아도 괜찮아요.
+            </div>
+            <div class="spa-box spa-box--warn">
+              종족의 이름이나 간단한 외형 설명만으로는 신청이 어려워요.
+              해당 종족만의 고유한 특징과 세계관을 충분히 이해할 수 있도록 작성해주세요.
+            </div>
+            <p style="font-size:12px; color:var(--text-sub); margin-bottom:4px;">직접 작성 · 설정 이미지 · 외부 링크 중 <strong>하나 이상</strong> 제출해주세요. 함께 제출해도 괜찮아요.</p>
+
+            <label class="spa-sub-label" for="settingText">직접 작성</label>
+            <textarea id="settingText" class="form-textarea" rows="8" maxlength="20000" placeholder="종족의 기원, 외형, 생태, 능력, 문화, 세계관 등을 자유롭게 작성해주세요."></textarea>
+            <p class="spa-counter" id="settingTextCount">0 / 20,000</p>
+
+            <span class="spa-sub-label">설정 이미지</span>
+            <div id="settingPicker"></div>
+
+            <span class="spa-sub-label">설정 링크</span>
+            <div id="settingLinks"></div>
+
+            <p class="spa-field-error" id="settingError"></p>
+          </div>
+
+          <!-- 개체 자료 (두 방식 공통, 안내 문구만 다름) -->
+          <div class="form-group spa-section" id="characterSection" hidden>
+            <p class="spa-section-title">개체 자료 <span class="required">*</span></p>
+            <div class="spa-box"><strong id="characterGuide"></strong></div>
+            <div class="spa-box spa-box--note" id="characterNote">
+              하나의 이미지나 링크에 여러 개체가 포함되어 있어도 괜찮아요.<br>
+              동일한 개체의 다른 모습은 하나의 개체로 인정돼요.
+            </div>
+            <p style="font-size:12px; color:var(--text-sub); margin-bottom:4px;">이미지 또는 링크를 <strong>하나 이상</strong> 제출해주세요. 함께 제출해도 괜찮아요.</p>
+
+            <span class="spa-sub-label">개체 이미지</span>
+            <div id="characterPicker"></div>
+
+            <span class="spa-sub-label">개체 링크</span>
+            <div id="characterLinks"></div>
+
+            <p class="spa-field-error" id="characterError"></p>
+          </div>
+
+          <!-- 기존 신청(신청 방식 도입 전) 수정 전용 — 기존 양식 그대로 -->
+          <div class="form-group" id="legacyFields" hidden>
             <label class="form-label">이미지 또는 링크 <span class="required">*</span></label>
-            <p style="font-size:12px; color:var(--text-mute); margin-bottom:12px; padding:10px 12px; background:#f8fafc; border-radius:8px; border:1px solid var(--border); line-height:1.6;">
-              개체는 하나만 있어도 상관없어요. 종족이 실제로 있는지 확인하기 위함이에요.
-            </p>
+            <p class="spa-legacy-note">신청 방식이 도입되기 전에 접수된 신청이라 기존 양식으로 수정돼요.</p>
 
             <input type="file" id="imageFile" accept="image/*" style="display:none;" onchange="previewImage(this)">
             <div id="uploadBox" class="img-upload-box" style="height:180px;" onclick="document.getElementById('imageFile').click()">
@@ -83,7 +195,7 @@
           <p class="auth-error" id="formError"></p>
 
           <div class="register-actions">
-            <a href="species-apply.html" class="btn-ghost">취소</a>
+            <a href="species-apply.html" class="btn-ghost" id="cancelBtn">취소</a>
             <button type="submit" class="btn-secondary" id="submitBtn">제출하기</button>
           </div>
 
@@ -105,11 +217,207 @@
   <script src="../js/bookmark.js"></script>
   <script src="../js/main.js"></script>
   <script src="../js/utils.js?v=2"></script>
+  <script src="../js/support-attachments.js"></script>
   <script>
     const EDITABLE_STATUSES = ['접수됨', '검토중'];
     const editId = new URLSearchParams(window.location.search).get('id');
     let editingApp = null;
+    let isLegacyEdit = false;   // 신청 방식 도입 전 신청 수정 → 기존 양식
     let currentImageUrl = null;
+
+    // ── 신청 방식 자료 첨부 (1225) ─────────────────────────────
+    // 버킷 species-apply-attachments(private) / 경로 {uid}/{draft uuid}/{setting|character}-{n}.{ext}
+    // 저장은 submit_species_application RPC 하나로 (서버가 필수 조건·경로·업로더·형식·용량 재검증)
+    const APPLY_ATTACH = { BUCKET: 'species-apply-attachments', MAX_IMAGES: 10, MAX_LINKS: 10, SIGNED_TTL: 3600 };
+    const CHARACTER_GUIDE = {
+      character: '해당 종족에 속하는 서로 다른 개체 3마리 이상을 확인할 수 있는 자료를 제출해주세요.',
+      worldview: '해당 종족에 속하는 개체 1마리 이상을 확인할 수 있는 자료를 제출해주세요.',
+    };
+
+    // 이미지 선택/미리보기/개별 삭제 — 기존 이미지 규칙(compressImage: PNG·GIF·JPG·WebP, 2000px, 2MB) 그대로
+    function createApplyImagePicker(rootEl, onChange) {
+      const items = [];   // { kind:'existing', id, url } | { kind:'new', blob, url }
+      let busy = false;
+
+      rootEl.innerHTML = `
+        <div class="sa-grid"></div>
+        <p class="sa-hint">PNG · GIF · JPG · WebP · 최대 2MB · 2000×2000px 이하 · 최대 ${APPLY_ATTACH.MAX_IMAGES}장</p>
+        <p class="spa-picker-busy"></p>
+        <p class="sa-error"></p>
+        <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" multiple hidden>`;
+      const grid   = rootEl.querySelector('.sa-grid');
+      const errEl  = rootEl.querySelector('.sa-error');
+      const busyEl = rootEl.querySelector('.spa-picker-busy');
+      const input  = rootEl.querySelector('input[type=file]');
+
+      function render() {
+        grid.innerHTML = items.map((it, i) => `
+          <div class="sa-thumb">
+            <img src="${saEsc(it.url)}" alt="첨부 이미지 ${i + 1}" data-view="${i}">
+            <button type="button" class="sa-thumb-remove" data-remove="${i}" aria-label="이미지 ${i + 1} 삭제">×</button>
+          </div>`).join('')
+          + (items.length < APPLY_ATTACH.MAX_IMAGES
+            ? `<button type="button" class="sa-add"><span class="sa-add-plus">+</span><span>${items.length ? '이미지 추가' : '이미지 선택'}</span></button>`
+            : '');
+      }
+
+      grid.addEventListener('click', (e) => {
+        if (busy) return;
+        const rm = e.target.closest('[data-remove]');
+        if (rm) {
+          const [removed] = items.splice(+rm.dataset.remove, 1);
+          if (removed?.kind === 'new') URL.revokeObjectURL(removed.url);
+          errEl.textContent = '';
+          render(); onChange?.();
+          return;
+        }
+        const view = e.target.closest('[data-view]');
+        if (view) { openSupportImageViewer(items.map(it => it.url), +view.dataset.view); return; }
+        if (e.target.closest('.sa-add')) input.click();
+      });
+
+      input.addEventListener('change', async () => {
+        const picked = [...input.files];
+        input.value = '';
+        if (!picked.length) return;
+        errEl.textContent = '';
+        const errors = [];
+        const room = APPLY_ATTACH.MAX_IMAGES - items.length;
+        if (picked.length > room) errors.push(`이미지는 최대 ${APPLY_ATTACH.MAX_IMAGES}장까지 첨부할 수 있어요.`);
+        busy = true;
+        busyEl.textContent = '이미지 확인 중...';
+        for (const file of picked.slice(0, Math.max(0, room))) {
+          try {
+            if (!ALLOWED_IMAGE_TYPES.includes(file.type)) throw new Error('PNG, GIF, JPG, WebP 형식의 이미지만 업로드할 수 있어요.');
+            const blob = await compressImage(file, MAX_IMAGE_DIMENSION);
+            items.push({ kind: 'new', blob, url: URL.createObjectURL(blob) });
+          } catch (err) {
+            errors.push(`${file.name}: ${err.message}`);
+          }
+        }
+        busy = false;
+        busyEl.textContent = '';
+        errEl.textContent = errors.join(' ');
+        render(); onChange?.();
+      });
+
+      render();
+      return {
+        addExisting(list) { list.forEach(a => items.push({ kind: 'existing', id: a.id, url: a.url })); render(); },
+        count: () => items.length,
+        keepIds: () => items.filter(it => it.kind === 'existing').map(it => it.id),
+        newBlobs: () => items.filter(it => it.kind === 'new').map(it => it.blob),
+        isBusy: () => busy,
+      };
+    }
+
+    // 외부 링크 여러 개 입력 (행 추가/삭제)
+    function createApplyLinkList(rootEl, placeholder, onChange) {
+      rootEl.innerHTML = `<div class="spa-link-rows"></div>
+        <button type="button" class="btn-ghost spa-link-add">+ 링크 추가</button>`;
+      const rows   = rootEl.querySelector('.spa-link-rows');
+      const addBtn = rootEl.querySelector('.spa-link-add');
+
+      function syncAdd() { addBtn.style.display = rows.children.length >= APPLY_ATTACH.MAX_LINKS ? 'none' : ''; }
+      function addRow(value = '') {
+        if (rows.children.length >= APPLY_ATTACH.MAX_LINKS) return null;
+        const row = document.createElement('div');
+        row.className = 'spa-link-row';
+        row.innerHTML = `<input type="text" class="form-input" inputmode="url" maxlength="2000" autocomplete="off">
+          <button type="button" class="spa-link-remove" aria-label="링크 삭제">×</button>`;
+        const inp = row.querySelector('input');
+        inp.placeholder = placeholder;
+        inp.value = value;
+        inp.addEventListener('input', () => onChange?.());
+        row.querySelector('.spa-link-remove').addEventListener('click', () => {
+          if (rows.children.length > 1) row.remove(); else inp.value = '';
+          syncAdd(); onChange?.();
+        });
+        rows.appendChild(row);
+        syncAdd();
+        return inp;
+      }
+      addBtn.addEventListener('click', () => addRow()?.focus());
+      addRow();
+
+      return {
+        setValues(list) {
+          rows.innerHTML = '';
+          (list && list.length ? list : ['']).forEach(v => addRow(v));
+        },
+        rawValues: () => [...rows.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean),
+      };
+    }
+
+    // 링크 정리: 스킴이 없으면 https:// 를 붙이고 http(s) 형식만 허용. 잘못된 값이 있으면 { error }
+    function normalizeApplyLinks(raw) {
+      const out = [];
+      for (const v of raw) {
+        const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
+        let ok = false;
+        try {
+          const u = new URL(withScheme);
+          ok = (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname && !/\s/.test(withScheme);
+        } catch (_) {}
+        if (!ok) return { error: `올바르지 않은 링크가 있어요: ${v}` };
+        if (!out.includes(withScheme)) out.push(withScheme);
+      }
+      return { links: out };
+    }
+
+    const settingPicker   = createApplyImagePicker(document.getElementById('settingPicker'),   () => clearErr('settingError'));
+    const characterPicker = createApplyImagePicker(document.getElementById('characterPicker'), () => clearErr('characterError'));
+    const settingLinks    = createApplyLinkList(document.getElementById('settingLinks'),   '설정 링크 (포스타입, 블로그, 노션 등)', () => clearErr('settingError'));
+    const characterLinks  = createApplyLinkList(document.getElementById('characterLinks'), '개체 링크 (트위터, 포스타입 등)',      () => clearErr('characterError'));
+
+    function clearErr(id) { document.getElementById(id).textContent = ''; }
+    function selectedMode() { return document.querySelector('input[name="applyMode"]:checked')?.value || null; }
+
+    // 방식 전환: 입력 중인 내용은 DOM 에 그대로 두고 보이는 항목만 바꾼다 (제출 시 선택한 방식 자료만 전송)
+    function applyModeUI() {
+      const mode = selectedMode();
+      document.querySelectorAll('.spa-mode-card').forEach(card => {
+        card.classList.toggle('is-selected', card.querySelector('input').checked);
+      });
+      document.getElementById('modeEmpty').hidden        = !!mode || isLegacyEdit;
+      document.getElementById('settingSection').hidden   = mode !== 'worldview';
+      document.getElementById('characterSection').hidden = !mode;
+      document.getElementById('characterNote').hidden    = mode !== 'character';
+      if (mode) document.getElementById('characterGuide').textContent = CHARACTER_GUIDE[mode];
+    }
+    document.querySelectorAll('input[name="applyMode"]').forEach(r => r.addEventListener('change', () => {
+      clearErr('modeError'); clearErr('settingError'); clearErr('characterError');
+      applyModeUI();
+    }));
+
+    const settingTextEl = document.getElementById('settingText');
+    function syncSettingCount() {
+      document.getElementById('settingTextCount').textContent = `${settingTextEl.value.length.toLocaleString()} / 20,000`;
+    }
+    settingTextEl.addEventListener('input', () => { syncSettingCount(); clearErr('settingError'); });
+    document.getElementById('speciesName').addEventListener('input', () => clearErr('nameError'));
+
+    function showLegacyForm() {
+      isLegacyEdit = true;
+      document.getElementById('modeGroup').hidden = true;
+      document.getElementById('modeEmpty').hidden = true;
+      document.getElementById('legacyFields').hidden = false;
+    }
+
+    async function loadExistingAttachments(app) {
+      const { data, error } = await sb.from('species_application_attachments')
+        .select('id, section, storage_path, sort_order')
+        .eq('application_id', app.id)
+        .order('section').order('sort_order');
+      if (error) { console.warn('[신청 첨부] 조회 실패:', error); return; }
+      if (!data?.length) return;
+      const { data: signed } = await sb.storage.from(APPLY_ATTACH.BUCKET)
+        .createSignedUrls(data.map(a => a.storage_path), APPLY_ATTACH.SIGNED_TTL);
+      const urlByPath = new Map((signed || []).filter(s => s.signedUrl && !s.error).map(s => [s.path, s.signedUrl]));
+      const withUrl = data.map(a => ({ ...a, url: urlByPath.get(a.storage_path) || '' }));
+      settingPicker.addExisting(withUrl.filter(a => a.section === 'setting'));
+      characterPicker.addExisting(withUrl.filter(a => a.section === 'character'));
+    }
 
     async function initPage() {
       const user = await getUser();
@@ -136,24 +444,39 @@
         }
         if (!EDITABLE_STATUSES.includes(app.status)) {
           alert('이미 처리된 신청은 수정할 수 없어요.');
-          window.location.href = `species-apply-detail.html?id=${editId}`;
+          window.location.href = `species-apply-detail.html?id=${encodeURIComponent(editId)}`;
           return;
         }
 
         editingApp = app;
-        currentImageUrl = app.image_url || null;
-
         document.getElementById('breadcrumbCurrent').textContent = '수정';
         document.getElementById('pageTitle').textContent = '종족주 신청 수정';
         document.getElementById('speciesName').value = app.species_name || '';
-        document.getElementById('applyLink').value   = app.link || '';
-        if (currentImageUrl) {
-          document.getElementById('imagePreview').src = currentImageUrl;
-          document.getElementById('imagePreview').style.display = 'block';
-          document.getElementById('uploadPlaceholder').style.display = 'none';
-          document.getElementById('removeImageBtn').style.display = '';
-        }
         document.getElementById('submitBtn').textContent = '수정하기';
+        document.getElementById('cancelBtn').href = `species-apply-detail.html?id=${encodeURIComponent(editId)}`;
+
+        if (!app.apply_mode) {
+          // 기존 신청 → 기존 양식(이미지 1장 + 링크)
+          showLegacyForm();
+          currentImageUrl = app.image_url || null;
+          document.getElementById('applyLink').value = app.link || '';
+          if (currentImageUrl) {
+            document.getElementById('imagePreview').src = currentImageUrl;
+            document.getElementById('imagePreview').style.display = 'block';
+            document.getElementById('uploadPlaceholder').style.display = 'none';
+            document.getElementById('removeImageBtn').style.display = '';
+          }
+          return;
+        }
+
+        const radio = document.querySelector(`input[name="applyMode"][value="${app.apply_mode}"]`);
+        if (radio) radio.checked = true;
+        settingTextEl.value = app.setting_text || '';
+        syncSettingCount();
+        settingLinks.setValues(app.setting_links || []);
+        characterLinks.setValues(app.character_links || []);
+        applyModeUI();
+        await loadExistingAttachments(app);
         return;
       }
 
@@ -169,6 +492,7 @@
       }
     }
 
+    // ── 기존 양식(기존 신청 수정 전용) ─────────────────────────
     function previewImage(input) {
       const file    = input.files[0];
       if (!file) return;
@@ -198,77 +522,178 @@
       currentImageUrl = null;
     }
 
-    document.getElementById('applyForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    async function submitLegacyEdit(speciesName) {
+      const link    = document.getElementById('applyLink').value.trim();
+      const imgFile = document.getElementById('imageFile').files[0];
+      if (!imgFile && !currentImageUrl && !link) throw new Error('이미지 또는 링크 중 하나를 입력해주세요.');
 
-      const speciesName = document.getElementById('speciesName').value.trim();
-      const link        = document.getElementById('applyLink').value.trim();
-      const imgFile     = document.getElementById('imageFile').files[0];
-      const errorEl     = document.getElementById('formError');
-      const btn         = document.getElementById('submitBtn');
+      // 이미지 업로드 (새 파일을 선택했을 때만, 아니면 기존/제거된 상태 유지)
+      let image_url = currentImageUrl;
+      if (imgFile) {
+        const blob     = await compressImage(imgFile);
+        const fileName = `apply_${Date.now()}.jpg`;
+        const { error: uploadError } = await sb.storage.from('images').upload(fileName, blob, {
+          contentType: 'image/jpeg',
+        });
+        if (uploadError) throw new Error(`이미지 업로드에 실패했어요. (${uploadError.message})`);
+        const { data: urlData } = sb.storage.from('images').getPublicUrl(fileName);
+        image_url = urlData.publicUrl;
+      }
 
-      errorEl.textContent = '';
-      if (!speciesName)                              { errorEl.textContent = '보유한 종족명을 입력해주세요.'; return; }
-      if (!imgFile && !currentImageUrl && !link)     { errorEl.textContent = '이미지 또는 링크 중 하나를 입력해주세요.'; return; }
+      const { error } = await sb.from('species_applications').update({
+        title:        speciesName,
+        species_name: speciesName,
+        image_url,
+        link: link || null,
+      }).eq('id', editingApp.id);
+      if (error) throw new Error(`수정에 실패했어요. (${error.message})`);
+    }
 
-      btn.textContent = editingApp ? '수정 중...' : '제출 중...';
-      btn.disabled = true;
+    // ── 신청 방식 신청: 검증 → 업로드 → RPC → 실패 시 이번에 올린 파일 정리 ─────
+    function validateModeForm(speciesName) {
+      let firstErr = null;
+      const fail = (id, msg) => { document.getElementById(id).textContent = msg; firstErr = firstErr || id; };
 
+      if (!speciesName) fail('nameError', '보유한 종족명을 입력해주세요.');
+      const mode = selectedMode();
+      if (!mode) { fail('modeError', '신청 방식을 선택해주세요.'); return { firstErr }; }
+
+      const chr = normalizeApplyLinks(characterLinks.rawValues());
+      if (chr.error) fail('characterError', chr.error);
+      else if (characterPicker.count() + chr.links.length === 0) fail('characterError', '개체 이미지 또는 링크를 하나 이상 제출해주세요.');
+
+      let set = { links: [] };
+      const text = settingTextEl.value.trim();
+      if (mode === 'worldview') {
+        set = normalizeApplyLinks(settingLinks.rawValues());
+        if (set.error) fail('settingError', set.error);
+        else if (!text && settingPicker.count() + set.links.length === 0) {
+          fail('settingError', '종족 설정을 작성하거나 설정 이미지·링크를 하나 이상 제출해주세요.');
+        }
+      }
+      if (settingPicker.isBusy() || characterPicker.isBusy()) {
+        document.getElementById('formError').textContent = '이미지를 확인하고 있어요. 잠시 후 다시 제출해주세요.';
+        firstErr = firstErr || 'formError';
+      }
+      return { firstErr, mode, text, settingLinks: set.links || [], characterLinks: chr.links || [] };
+    }
+
+    async function submitModeApplication(speciesName, v, onProgress) {
+      const user = await getUser();
+      if (!user) { window.location.href = 'login.html'; return null; }
+
+      // 선택한 방식에 해당하는 자료만 업로드/전송
+      const groups = [['character', characterPicker]];
+      if (v.mode === 'worldview') groups.unshift(['setting', settingPicker]);
+
+      const draft = saUuid();
+      const uploaded = [];
       try {
-        const user = await getUser();
-        if (!user) { window.location.href = 'login.html'; return; }
-        const nickname = user.user_metadata?.display_name || user.user_metadata?.nickname;
-
-        // 이미지 업로드 (새 파일을 선택했을 때만, 아니면 기존/제거된 상태 유지)
-        let image_url = currentImageUrl;
-        if (imgFile) {
-          const blob     = await compressImage(imgFile);
-          const fileName = `apply_${Date.now()}.jpg`;
-          const { error: uploadError } = await sb.storage.from('images').upload(fileName, blob, {
-            contentType: 'image/jpeg',
-          });
-          if (uploadError) throw new Error(`이미지 업로드에 실패했어요. (${uploadError.message})`);
-          const { data: urlData } = sb.storage.from('images').getPublicUrl(fileName);
-          image_url = urlData.publicUrl;
+        const jobs = [];
+        groups.forEach(([section, picker]) => picker.newBlobs().forEach((blob, i) => jobs.push({ section, blob, n: i + 1 })));
+        for (let i = 0; i < jobs.length; i++) {
+          onProgress(`이미지 업로드 중 (${i + 1}/${jobs.length})`);
+          const { section, blob, n } = jobs[i];
+          const path = `${user.id}/${draft}/${section}-${n}.${imageExtOfBlob(blob)}`;
+          const { error } = await sb.storage.from(APPLY_ATTACH.BUCKET)
+            .upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+          if (error) throw new Error(`이미지 업로드에 실패했어요. (${error.message})`);
+          uploaded.push(path);
         }
 
-        if (editingApp) {
-          const { error } = await sb.from('species_applications').update({
-            title:        speciesName,
-            species_name: speciesName,
-            image_url,
-            link: link || null,
-          }).eq('id', editingApp.id);
+        onProgress(editingApp ? '수정 중...' : '제출 중...');
+        const keep = groups.flatMap(([, picker]) => picker.keepIds());
+        const { data, error } = await sb.rpc('submit_species_application', {
+          p_application_id:      editingApp ? editingApp.id : null,
+          p_mode:                v.mode,
+          p_species_name:        speciesName,
+          p_setting_text:        v.mode === 'worldview' ? (v.text || null) : null,
+          p_setting_links:       v.mode === 'worldview' ? v.settingLinks : [],
+          p_character_links:     v.characterLinks,
+          p_keep_attachment_ids: keep,
+          p_new_paths:           uploaded,
+        });
+        if (error) {
+          if (error.code === 'PGRST202') throw new Error('새 신청서를 준비 중이에요. 잠시 후 다시 시도해주세요.');
+          throw new Error(error.message || '제출에 실패했어요.');
+        }
+        return data;
+      } catch (err) {
+        if (uploaded.length) {
+          try { await sb.storage.from(APPLY_ATTACH.BUCKET).remove(uploaded); }
+          catch (e) { console.warn('[신청 첨부] 실패 후 업로드 파일 정리 실패(고아 파일 가능):', e); }
+        }
+        throw err;
+      }
+    }
 
-          if (error) throw new Error(`수정에 실패했어요. (${error.message})`);
+    // 수정으로 빠진 첨부: 삭제 대기열의 Storage 파일 정리 (실패해도 신청 결과에는 영향 없음)
+    async function purgeApplyAttachments(applicationId) {
+      try {
+        const { data, error } = await sb.from('species_application_attachment_purge_queue')
+          .select('storage_path').eq('application_id', applicationId).is('purged_at', null);
+        if (error || !data?.length) return;
+        const paths = data.map(r => r.storage_path);
+        const { error: rmErr } = await sb.storage.from(APPLY_ATTACH.BUCKET).remove(paths);
+        if (rmErr) { console.warn('[신청 첨부] Storage 정리 실패(대기열에 남음):', rmErr); return; }
+        await sb.rpc('mark_species_apply_attachments_purged', { p_paths: paths });
+      } catch (e) {
+        console.warn('[신청 첨부] 삭제 대기열 처리 실패(대기열에 남음):', e);
+      }
+    }
 
-          window.location.href = `species-apply-detail.html?id=${editingApp.id}`;
+    let submitting = false;
+    document.getElementById('applyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+
+      const speciesName = document.getElementById('speciesName').value.trim();
+      const errorEl     = document.getElementById('formError');
+      const btn         = document.getElementById('submitBtn');
+      const idleLabel   = editingApp ? '수정하기' : '제출하기';
+
+      ['formError', 'nameError', 'modeError', 'settingError', 'characterError'].forEach(clearErr);
+
+      let v = null;
+      if (isLegacyEdit) {
+        if (!speciesName) { document.getElementById('nameError').textContent = '보유한 종족명을 입력해주세요.'; return; }
+      } else {
+        v = validateModeForm(speciesName);
+        if (v.firstErr) {
+          document.getElementById(v.firstErr).closest('.form-group, form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      }
+
+      submitting = true;
+      btn.disabled = true;
+      btn.textContent = editingApp ? '수정 중...' : '제출 중...';
+
+      try {
+        if (isLegacyEdit) {
+          await submitLegacyEdit(speciesName);
+          window.location.href = `species-apply-detail.html?id=${encodeURIComponent(editingApp.id)}`;
           return;
         }
 
-        const { error } = await sb.from('species_applications').insert({
-          title:        speciesName,
-          species_name: speciesName,
-          nickname,
-          user_id:      user.id,
-          image_url,
-          link: link || null,
-          status: '접수됨',
-        });
-
-        if (error) throw new Error(`제출에 실패했어요. (${error.message})`);
-
+        const id = await submitModeApplication(speciesName, v, msg => { btn.textContent = msg; });
+        if (!id) return;
+        if (editingApp) {
+          await purgeApplyAttachments(editingApp.id);
+          window.location.href = `species-apply-detail.html?id=${encodeURIComponent(editingApp.id)}`;
+          return;
+        }
         window.location.href = 'species-apply.html';
       } catch (err) {
         errorEl.textContent = err.message;
-      } finally {
-        btn.textContent = editingApp ? '수정하기' : '제출하기';
+        submitting = false;
+        btn.textContent = idleLabel;
         btn.disabled = false;
       }
     });
 
+    applyModeUI();
     initPage();
   </script>
 </body>
 </html>
-
